@@ -28,13 +28,18 @@ Yerel expense servisi (`localhost:8082`) internete açık değildir; geliştirme
 1. `cloudflared tunnel --url http://localhost:8082` çalıştır, pencereyi açık tut.
 2. Adres çıktıda görünmüyorsa: `curl http://127.0.0.1:20241/quicktunnel` → `{"hostname":"x-y-z.trycloudflare.com"}` (metrics portu 20241-20250 arası seçilir).
 3. Worker'da `FISSIO_API_BASE=https://x-y-z.trycloudflare.com` ayarla ve deploy et.
-4. Doğrula: yanlış sırla `POST https://x-y-z.trycloudflare.com/webhooks/inbound-email` → `401`.
+4. Doğrula: yanlış sırla istek **401** dönmeli (uç ayakta demektir):
 
-**Geçicidir:** tünel kapanır ya da bilgisayar yeniden başlarsa adres değişir; adım 3 yinelenir. Kalıcı çözüm: Cloudflare Zero Trust → Networks → Tunnels → `fissio` → `cloudflared service install <TOKEN>` (yönetici PowerShell) → Public Hostname `api.<alan>` (Path `webhooks/inbound-email`, Service `HTTP localhost:8082`) → Worker'da `FISSIO_API_BASE=https://api.<alan>`.
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}" -X POST -H "X-Webhook-Secret: x" https://x-y-z.trycloudflare.com/webhooks/inbound-email
+   ```
+5. Bir sipariş mailini uygulamadaki yönlendirme adresine ilet; Ayarlar → E-Posta sihirbazı → "Son Aktarılan E-Postalar" listesinde satır çıkmalı. Veritabanından: `select received_at, status, reason from expense.inbound_history order by id desc limit 5;`
+
+**Geçicidir:** tünel kapanır ya da bilgisayar yeniden başlarsa adres değişir; adım 3 yinelenir. Bilgisayar kapalıyken gelen mail işlenmez ama reddedilmez de: kullanıcının kutusunda durur, sonradan Paylaş → Fissio ile eklenebilir. Kalıcı çözüm: Cloudflare Zero Trust → Networks → Tunnels → `fissio` → `cloudflared service install <TOKEN>` (yönetici PowerShell) → Public Hostname `api.<alan>` (Path `webhooks/inbound-email`, Service `HTTP localhost:8082`) → Worker'da `FISSIO_API_BASE=https://api.<alan>`.
 
 **Deploy sonrası kontrol listesi** (Worker kodunu "Edit code" ile yeniden deploy etmek Variables'ı silebilir): `FISSIO_API_BASE` dolu mu, `INBOUND_WEBHOOK_SECRET` (Secret) `.env` ile aynı mı, eski `WEBHOOK_URL` gibi kullanılmayan değişkenler silindi mi.
 
-**Sır üretimi:** düz hex kullan (`openssl rand -hex 32`). Değiştirince `.env`'i kaydet ve `docker compose up -d --no-build --force-recreate expense` ile expense'i yeniden oluştur; konteyner değeri yalnızca başlarken okur.
+**Sır üretimi:** düz hex kullan (`openssl rand -hex 32`; PowerShell: `-join ((1..32) | % { '{0:x2}' -f (Get-Random -Maximum 256) })`). Değiştirince `.env`'i kaydet ve `docker compose up -d --no-build --force-recreate expense` ile expense'i yeniden oluştur; konteyner değeri yalnızca başlarken okur.
 
 Worker'ın `fetch` işleyicisi yalnızca `200 "Fissio inbound email worker"` döner (adresi tarayıcıdan açan biri hata günlüğü üretmesin diye); mail akışı `email` işleyicisindedir.
 
@@ -46,6 +51,15 @@ Worker'ın `fetch` işleyicisi yalnızca `200 "Fissio inbound email worker"` dö
 - Sınırı aşan mailin gövdesi gönderilmez; sunucuya küçük bir JSON bildirimi gider
   (`{to, from, subject, rejected: "too_large", size}`) ve kullanıcı uygulamadaki **Son Aktarılan E-Postalar**
   listesinde "Çok Büyük" satırını görür. Mail kendi kutusunda durur; fişi Paylaş → Fissio ile eklenebilir.
+
+## Sık görülen Worker günlük mesajları
+
+| Mesaj | Anlam / çözüm |
+|---|---|
+| `FISSIO_API_BASE / INBOUND_WEBHOOK_SECRET tanımlı değil` | Worker değişkenleri yok ya da silinmiş (deploy sonrası sık olur); Variables sayfasından yeniden gir |
+| `webhook sırrı reddedildi (401)` | Worker ve `.env` sırrı farklı; yeni düz hex sır üretip ikisine de gir, expense'i yeniden oluştur |
+| `mail işlenemedi … fetch failed` / 530 / 1033 | Tünel kapalı ya da `FISSIO_API_BASE` eski adres |
+| `sunucu boyut sınırı nedeniyle reddetti (413)` | `INBOUND_MAX_BYTES` Worker ve sunucuda eşit değil |
 
 ## "5.7.1 / message rejected" teşhis rehberi
 

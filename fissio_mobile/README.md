@@ -1,3 +1,5 @@
+<img src="../docs/img/logo.png" alt="Fissio logosu" width="72">
+
 # fissio_mobile
 
 Fissio'nun Flutter mobil uygulaması (Android/iOS). Proje özeti, backend kurulumu ve mimari için kök dizindeki [README.md](../README.md) ve [CLAUDE.md](../CLAUDE.md) dosyalarına bakın.
@@ -12,4 +14,6 @@ flutter analyze && flutter test               # testler ../testdata altın vekt�
 
 - Düz HTTP yalnızca debug/profile derlemelerinde açıktır (`android/app/src/{debug,profile}/AndroidManifest.xml`).
 - Yayın imzası: `android/key.properties` (örnek: `android/key.properties.example`); yoksa release debug anahtarıyla imzalanır.
+- README görselleri (`docs/img/logo.png`, `kapak.png`): `flutter test tool/generate_readme_assets_test.dart`; başlatıcı ikonları: `flutter test tool/generate_icons_test.dart`.
+- Lisans: tüm hakları saklı, bkz. [LICENSE](../LICENSE) ve [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 - `dart format` kullanmayın: kod ~100 sütunla yazılmıştır ve formatter yapılandırması yoktur.

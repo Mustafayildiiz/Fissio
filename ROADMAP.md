@@ -1,6 +1,6 @@
 # Akıllı Fiş İşleme ve Mikro Harcama Yönetimi: Yol Haritası
 
-> Son güncelleme: 2026-11-23. Faz 0-9 çekirdek ürün, Faz 10 sonradan eklenen hesap/senkron/kişisel finans katmanı, Faz 15 çok kanallı dijital fiş ve e-posta aktarımı, Bölüm 7 ise gelecek fazlardır. Ayrıntılı uygulama notları için `CLAUDE.md`, API sözleşmesi için `docs/openapi.yaml`.
+> Son güncelleme: 2026-12-04. Faz 0-9 çekirdek ürün, Faz 10 sonradan eklenen hesap/senkron/kişisel finans katmanı, Faz 15 çok kanallı dijital fiş ve e-posta aktarımı, Bölüm 7 ise gelecek fazlardır. Ayrıntılı uygulama notları için `CLAUDE.md`, API sözleşmesi için `docs/openapi.yaml`.
 
 ## 1. Proje Özeti
 Kullanıcı fişi **uygulama içi kamerayla** (canlı önizleme, hizalama kılavuzu, flaş ve dokunarak odak) veya galeriden çeker; uzun fişler için 6 sayfaya kadar çekim yapılır. Görsel, cihazdaki ML Kit ile (**cihaz içi OCR**) ya da ayrı bir **OCR servisine** (Python/FastAPI, PaddleOCR) işlenir. Sunucu servisi görseli yalnızca bellekte işler, diske yazmaz ve saklamaz. Hibrit yönlendirme: bulut eşitleme kapalıysa fotoğraf hiç cihazdan çıkmaz; açıkken çevrimiçiyse sunucu OCR'ı, çevrimdışıyken cihaz OCR'ı kullanılır. Çıkan ham metin **Go** backend'inde ayrıştırılır (tutar, tarih, işletme, kalemler, kategori), kullanıcı sonucu onaylar veya düzenler, kayıt **PostgreSQL**'e (çevrimdışıysa önce cihazdaki kuyruğa) yazılır. Ana ekranda haftalık/aylık özet, kategori dağılımı, aylık bütçeler ve tekrarlayan giderler gösterilir.
@@ -56,7 +56,7 @@ flowchart LR
 | 6. Önizleme/override ve liste | 1 hafta | Onay ekranı, düzenleme, kaydet, harcama listesi, güncelle/sil | FR-3.3, 3.4, FR-4.2 | Büyük ölçüde tamam |
 | 7. Analiz ekranı | 4-5 gün | Haftalık/aylık özet, kategori dağılımı, boş durum | FR-4.3, UC-03 | Tamam (grafik kütüphanesi kullanılmadı) |
 | 8. Hata yönetimi ve test | 1 hafta | İzin reddi, okunamayan fiş modalı, ağ hatası, birim/entegrasyon/widget testleri | Bölüm 8 | Tamam (E2E senaryo açık) |
-| 9. Cilalama ve teslim | 3-4 gün | Dokümantasyon, demo videosu, sunum, gerçek fişlerle son test | Tümü | Sürüyor |
+| 9. Cilalama ve teslim | 3-4 gün | Dokümantasyon, demo videosu, sunum, gerçek fişlerle son test | Tümü | Sürüyor (README, ekran görüntüleri ve lisans tamam; video, sunum ve son test açık) |
 | 10. Hesap, senkron ve kişisel finans | - | OTP'li hesap, profil izolasyonu, offline-first, bütçe, tekrarlayan gider, widget, veri aktarımı | - | Tamam |
 | 15. Dijital fiş ve e-posta aktarımı | - | PDF/.eml/HTML/UBL-XML okuma, akıllı birleştirme, kullanıcıya özel yönlendirme adresi, Cloudflare Email Worker, aktarım geçmişi, duraklatma | - | Uygulandı; canlı e-posta akışı 2026-11-23'te doğrulandı (kalıcı tünel ve GİB PDF doğrulaması açık) |
 
@@ -101,6 +101,7 @@ Fazlar sonradan netleşen ihtiyaçlara göre genişlemiştir; Faz 10 ilk plana d
 - [x] Strategy + Factory Registry: OCR servisi, Expense servisi ve mobil istemcide aynı desen
 - [x] **Cihaz içi OCR** (ML Kit) + hibrit yönlendirme (Otomatik / Sunucu / Cihaz)
 - [x] Geçici görüntü dosyasını okuduktan sonra `finally` bloğunda sil; galeri orijinaline dokunma (`readAndDelete`, `picked_image_test.dart`) (FR-2.3)
+- [ ] Baş aşağı okunan tutarlar: PaddleOCR açı sınıflandırıcısı kısa tutar kutularını bazen ters çeviriyor (`*89,90` → `06'68*`, `%08` → `80%`), kalem düşüyor ve toplam uyuşmazlığı uyarısı çıkıyor. 2026-12-04'te sentetik fişin yeniden sıkıştırılmış kopyalarıyla görüldü. Denenecek: `OCR_USE_ANGLE_CLS=false` ya da sınıflandırıcı eşiği, `services/ocr/eval` ile ölçerek
 - [ ] OCR süresini ölç ve logla (`elapsed_ms` yanıtta var; hedef değerle karşılaştırma ve raporlama yok). Hedef sunucu tarafında < 3 sn, PaddleOCR ile gerçek ölçüme göre güncellenecek.
 - [ ] OCR servisinin görseli diske yazmadığını, loglamadığını ve saklamadığını test ile doğrula. Görsel yalnızca istek süresince bellekte kalır.
 
