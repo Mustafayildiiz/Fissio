@@ -37,7 +37,7 @@ void main() {
       expect(normalizeDocumentNo(' $_ettn '), _ettn);
       expect(normalizeDocumentNo(_ettn.toUpperCase()), _ettn, reason: 'ETTN küçük harf');
       expect(normalizeDocumentNo('1750051846_gib2026000000123'), '1750051846_GIB2026000000123');
-      for (final bad in ['0468', '01D', 'FIS NO 0468', '527212', '15024061', 'f47ac10b58cc4372a5670e02b2c3d479',
+      for (final bad in ['0468', '01D', 'FIS NO 0468', '000000', '15024061', 'f47ac10b58cc4372a5670e02b2c3d479',
           '175005184_ABC2021000000123', '1750051846_', '1750051846_AB', '', '   ']) {
         expect(normalizeDocumentNo(bad), isNull, reason: bad);
       }
