@@ -8,8 +8,8 @@ import (
 // Aşağıdaki metinler gerçek fiş fotoğraflarının PaddleOCR çıktılarıdır (hataları dahil):
 // kayan sütunlar, etiketle yapışık tarih, KDU/TOP etiketleri, adet satırları, "%08 *" kalıntıları.
 
-const ocrBimKirli = `/05445020217 BIRLESIK MAGAZALAR A.S BIM
-KEMALPASA MH.MOLLA YAKUP SOK
+const ocrBimKirli = `/05000000000 BIRLESIK MAGAZALAR A.S BIM
+ORNEKMAHA MH.ORNEK SOKAK SOK
 NO:3/A MERKEZCANAKKALE
 1750051846
 BUYUKMUKELLEFLER
@@ -42,12 +42,12 @@ NAKIT
 PARAUSTU *225.00
 1.35
 lyi gonler.yine bekleri2
-POS:003/K.KODU193918 KASIYERCC
+POS:003/K.KODU000000 KASIYERXX
 MERSIS0175005184608645`
 
 const ocrBimKoltuk = `BIM BIRLESIK MAGAZALAR A.S
-HARMANMH.MEZARLIKSK.NO4
-TALAS/KAYSER
+ORNEKMH.ORNEKSOKSK.NO4
+ORNEK/KAYSER
 B0Y0K M0KELLEFLER V.D1750051846
 TARIH12.12.2019
 SAAT 17:57
@@ -75,12 +75,12 @@ TOPKDV 1,96
 TOPLAM 26,15
 KREDi KARTI 26,15
 Banka Kredi Karti.
-Provizyon No527212
-iyi sünler, yine bekleriz KASIYERI***A*** EKO NO:0001
+Provizyon No000000
+iyi sünler, yine bekleriz KASIYERI***X*** EKO NO:0001
 ZNO0802 MYAB15024061`
 
 const ocrCanBolat = `CANBOLATMARKET
-NURDAG1.VD.1990376834 NO.45NURDAG1/G.ANTEP 03426712946
+ORNEKL1.VD.1111111111 NO.45ORNEKL1/G.ANTEP 03420000000
 TESEKKORLER
 SAAT1601 TAR1H14/02/2016
 F15NO8881
@@ -105,7 +105,7 @@ func TestRealBimKirliTotalSurvivesShiftedColumns(t *testing.T) {
 	if r.CategoryName != "Market" {
 		t.Fatalf("category = %s", r.CategoryName)
 	}
-	if strings.Contains(r.Merchant, "05445") {
+	if strings.Contains(r.Merchant, "05000") {
 		t.Fatalf("merchant keeps phone junk: %q", r.Merchant)
 	}
 	for _, it := range r.Items {

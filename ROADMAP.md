@@ -25,7 +25,9 @@ flowchart LR
 
 **E-posta aktarımı (Faz 15) akışı:** Kullanıcı sipariş/fatura mailini kendine özel `alias@INBOUND_EMAIL_DOMAIN` adresine iletir. Cloudflare Email Routing mailı catch-all kuralıyla Worker'a verir (SPF/DKIM/DMARC Cloudflare'de doğrulanır). Worker ham MIME'ı `POST /webhooks/inbound-email?rcpt=...` ile expense servisine gönderir; servis alias'tan kullanıcıyı bulur, UBL-XML > PDF > HTML > metin önceliğiyle ayrıştırır, `DecideMerge` ile yinelenen/birleşen fişi karara bağlar ve sonucu `expense.inbound_history`'ye yazar. Worker hata verse bile maili reddetmez (gönderene "teslim edilemedi" gitmesin); nedenler Worker günlüğünde ve uygulamadaki "Son Aktarılan E-Postalar" listesinde görünür.
 
-**Geliştirme ortamı köprüsü:** Yerel expense servisi internete açık olmadığından Worker ona **Cloudflare Quick Tunnel** ile ulaşır (`cloudflared tunnel --url http://localhost:8082`). Quick Tunnel adresi (`*.trycloudflare.com`) geçicidir; tünel kapanınca ya da bilgisayar yeniden başlayınca değişir ve Worker'daki `FISSIO_API_BASE` güncellenmelidir. Kalıcı çözüm adlandırılmış tünel + sabit alt alan adıdır (aşağıda "Diğer açık işler"). Adım adım işletim rehberi: `docs/cloudflare-email-worker.md`.
+**Üretim:** Backend ev sunucusunda çalışır; adlandırılmış Cloudflare tüneli `api.fissio.dev` adresini sunucudaki Caddy'ye (`http://app:8080`) bağlar (2026-12-28).
+
+**Geliştirme ortamı köprüsü:** Yerel expense servisi internete açık olmadığından, geliştirmede Worker ona **Cloudflare Quick Tunnel** ile ulaşır (`cloudflared tunnel --url http://localhost:8082`). Quick Tunnel adresi (`*.trycloudflare.com`) geçicidir; tünel kapanınca ya da bilgisayar yeniden başlayınca değişir ve Worker'daki `FISSIO_API_BASE` güncellenmelidir. Üretimdeki `fissio` tüneli geliştirme bilgisayarına **kurulmaz** ve yönlendirmesi değiştirilmez: canlı API'yi bozabilir. Adım adım işletim rehberi: `docs/cloudflare-email-worker.md`.
 
 **OCR motoru stratejisi**
 - Strategy + Factory Registry deseni üç katmanda aynı biçimde uygulanır: OCR servisi (`services/ocr/ocr/`), Expense servisi (`internal/scan`, `ocr_engine.go`), mobil uygulama (`lib/ocr/ocr_engine.dart`).
@@ -58,7 +60,7 @@ flowchart LR
 | 8. Hata yönetimi ve test | 1 hafta | İzin reddi, okunamayan fiş modalı, ağ hatası, birim/entegrasyon/widget testleri | Bölüm 8 | Tamam (E2E senaryo açık) |
 | 9. Cilalama ve teslim | 3-4 gün | Dokümantasyon, demo videosu, sunum, gerçek fişlerle son test | Tümü | Sürüyor (README, ekran görüntüleri ve lisans tamam; video, sunum ve son test açık) |
 | 10. Hesap, senkron ve kişisel finans | - | OTP'li hesap, profil izolasyonu, offline-first, bütçe, tekrarlayan gider, widget, veri aktarımı | - | Tamam |
-| 15. Dijital fiş ve e-posta aktarımı | - | PDF/.eml/HTML/UBL-XML okuma, akıllı birleştirme, kullanıcıya özel yönlendirme adresi, Cloudflare Email Worker, aktarım geçmişi, duraklatma | - | Uygulandı; canlı e-posta akışı 2026-11-23'te doğrulandı (kalıcı tünel ve GİB PDF doğrulaması açık) |
+| 15. Dijital fiş ve e-posta aktarımı | - | PDF/.eml/HTML/UBL-XML okuma, akıllı birleştirme, kullanıcıya özel yönlendirme adresi, Cloudflare Email Worker, aktarım geçmişi, duraklatma | - | Uygulandı; canlı e-posta akışı 2026-11-23'te doğrulandı (üretim adresinde e-posta akışı ve GİB PDF doğrulaması açık) |
 
 Fazlar sonradan netleşen ihtiyaçlara göre genişlemiştir; Faz 10 ilk plana dahil değildi.
 
@@ -157,7 +159,7 @@ Fazlar sonradan netleşen ihtiyaçlara göre genişlemiştir; Faz 10 ilk plana d
 | Kamera/izin farklılıkları (cihaz, işletim sistemi sürümü) | Orta | Donanım `ScanCameraPort` arkasında; açılamazsa yedek ekran (galeri/manuel), her cihazda gerçek kamera elle doğrulanmalı |
 | JWT sırrının kod içinde kalması | Orta | `.env` ve compose değişkenleri; `APP_ENV=production` zayıf sırları reddeder; isteğe bağlı EdDSA anahtar çifti |
 | Mantığın Go/Dart/Python'da çoğaltılması (sapma riski) | Orta | `testdata/` altın vektörleri, kaynak-gerçek tablosu (`CLAUDE.md`), sözleşme testleri |
-| E-posta aktarımı geliştirme ortamında geçici tünele bağlı (Quick Tunnel adresi değişir, bilgisayar kapalıyken mail işlenmez) | Orta | Worker mail reddetmez, mail kullanıcının kutusunda kalır; tünel adresi değişince `FISSIO_API_BASE` güncellenir; kalıcı çözüm adlandırılmış tünel ya da sunucuya taşıma; Worker deploy'unda Variables kontrolü (`docs/cloudflare-email-worker.md`) |
+| Worker eski (Quick Tunnel) adrese bakıyor olabilir ya da sunucu kapalıyken mail işlenmez | Orta | Worker mail reddetmez, mail kullanıcının kutusunda kalır; `FISSIO_API_BASE=https://api.fissio.dev` doğrulanmalı (bkz. Diğer açık işler); Worker deploy'unda Variables kontrolü (`docs/cloudflare-email-worker.md`) |
 | Kapsam büyümesi | Orta | Çoklu para birimi gibi özellikler bu sürümün dışında; yeni fikirler Bölüm 7'de sıralı |
 
 ## 5. SRS'te Netleştirilmesi Gereken Noktalar
@@ -218,10 +220,10 @@ Dijital fiş yalnızca PDF değildi; Yemeksepeti/Trendyol/Google Play/Spotify gi
 - [x] **Canlı doğrulama (2026-11-23):** gerçek Cloudflare Email Routing + Email Worker + Gmail yönlendirmesi + Gmail onay maili uçtan uca çalıştı (`inbound_history`: `saved/created`, `ignored/gmail_confirmation`; 21 ve 23 Kasım). Email Routing Activity Log'da SPF/DKIM/DMARC/ARC = pass
 - [x] **Olay (2026-11-23) ve çıkarılan dersler:** mailler "Handled" görünüp fişe dönüşmedi. Kök neden: Worker yeniden deploy edilirken `FISSIO_API_BASE` ve `INBOUND_WEBHOOK_SECRET` değişkenleri silinmişti (Worker günlüğü: `tanımlı değil; mail işlenmedi (ret yok)`); ardından sır Cloudflare'e farklı girildi (`webhook sırrı reddedildi (401)`); ayrıca Quick Tunnel süreci çalışmıyordu. Düzeltme: değişkenler yeniden girildi, yeni sır üretildi (`.env` ve Worker'da aynı), tünel yeniden açıldı. Worker'a zararsız bir `fetch` işleyicisi eklendi (tarayıcıdan açılınca "Handler does not export a fetch()" hatası yerine 200 döner). Ders: her deploy sonrası Variables sayfası kontrol edilmeli; sır `openssl`/PowerShell ile üretilen düz hex olmalı
 - [ ] Gerçek bir GİB e-Arşiv PDF'iyle sunucu PDF okuma doğrulaması (CID/ToUnicode fontlar), cihazda `.eml` paylaşım teslimi
-- [ ] Kalıcı Cloudflare Tunnel (adlandırılmış tünel + `api.<alan>` + Windows servisi) ve Worker'ı sabit adrese alma (şimdilik Quick Tunnel; bkz. Diğer açık işler)
+- [x] Kalıcı Cloudflare Tunnel: `fissio` tüneli ev sunucusunda, `api.fissio.dev` (2026-12-28)
 
 ### Diğer açık işler
-- [ ] E-posta aktarımı için kalıcı Cloudflare Tunnel: Zero Trust → Tunnels → `fissio` → Windows servisi (`cloudflared service install <TOKEN>`) → Public Hostname `api.<alan>` (Path `webhooks/inbound-email`, `HTTP localhost:8082`) → Worker'da `FISSIO_API_BASE=https://api.<alan>`. Karar (2026-11-23): şimdilik Quick Tunnel ile devam
+- [ ] E-posta aktarımını üretim adresinde doğrula: Worker'da `FISSIO_API_BASE=https://api.fissio.dev`, `INBOUND_WEBHOOK_SECRET` sunucudakiyle aynı, gerçek bir sipariş maili `expense.inbound_history`'de satır oluşturuyor
 - [ ] iOS ana ekran widget hedefi (Xcode, App Group, gece yarısı timeline yenilemesi; kaynak `ios/FissioWidget/` hazır)
 - [ ] Release derlemesinin https üzerinden gerçek cihazda doğrulanması (Caddy + güvenilir sertifika, `--dart-define=API_BASE=https://...`)
 - [ ] Uygulama içi kameranın gerçek cihazlarda (Android + iOS) elle doğrulanması: flaş/fener, odak, ön plan-arka plan geçişi

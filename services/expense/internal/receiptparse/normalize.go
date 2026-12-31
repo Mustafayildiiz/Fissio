@@ -287,7 +287,7 @@ func isStarBanner(line string) bool {
 	return strings.HasPrefix(t, "**") && strings.HasSuffix(t, "**")
 }
 
-// dropLeadingJunk, satir basindaki telefon/numara kalintilarini ("/05445020217 BIRLESIK ...") atar.
+// dropLeadingJunk, satir basindaki telefon/numara kalintilarini ("/05000000000 BIRLESIK ...") atar.
 func dropLeadingJunk(l string) string {
 	toks := strings.Fields(l)
 	for len(toks) > 1 {

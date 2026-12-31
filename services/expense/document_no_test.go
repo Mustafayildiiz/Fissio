@@ -34,7 +34,7 @@ func TestValidateDocumentNo(t *testing.T) {
 	}
 	// Kisa fis/siparis/Z numaralari ve bicim disi her sey reddedilir.
 	for _, bad := range []string{
-		"0468", "01D", "FIS NO 0468", "0298", "527212", "15024061",
+		"0468", "01D", "FIS NO 0468", "0298", "000000", "15024061",
 		"f47ac10b-58cc-4372-a567-0e02b2c3d47",  // 35 karakter
 		"f47ac10b58cc4372a5670e02b2c3d479",     // tireler yok
 		"g47ac10b-58cc-4372-a567-0e02b2c3d479", // hex degil

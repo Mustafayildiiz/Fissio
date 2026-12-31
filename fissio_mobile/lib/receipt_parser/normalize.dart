@@ -197,7 +197,7 @@ bool isStarBanner(String line) {
   return t.startsWith('**') && t.endsWith('**');
 }
 
-/// Satır başındaki telefon/numara kalıntılarını ("/05445020217 BIRLESIK ...") atar.
+/// Satır başındaki telefon/numara kalıntılarını ("/05000000000 BIRLESIK ...") atar.
 String dropLeadingJunk(String l) {
   final toks = fields(l);
   while (toks.length > 1) {
