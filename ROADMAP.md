@@ -1,9 +1,9 @@
 # Akıllı Fiş İşleme ve Mikro Harcama Yönetimi: Yol Haritası
 
-> Son güncelleme: 2026-12-04. Faz 0-9 çekirdek ürün, Faz 10 sonradan eklenen hesap/senkron/kişisel finans katmanı, Faz 15 çok kanallı dijital fiş ve e-posta aktarımı, Bölüm 7 ise gelecek fazlardır. Ayrıntılı uygulama notları için `CLAUDE.md`, API sözleşmesi için `docs/openapi.yaml`.
+> Son güncelleme: 2026-12-31 (plan denetimi kararları; iş sırası Bölüm 7'de). Faz 0-9 çekirdek ürün, Faz 10 sonradan eklenen hesap/senkron/kişisel finans katmanı, Faz 15 çok kanallı dijital fiş ve e-posta aktarımı, Bölüm 7 ise gelecek fazlardır. Ayrıntılı uygulama notları için `CLAUDE.md`, API sözleşmesi için `docs/openapi.yaml`.
 
 ## 1. Proje Özeti
-Kullanıcı fişi **uygulama içi kamerayla** (canlı önizleme, hizalama kılavuzu, flaş ve dokunarak odak) veya galeriden çeker; uzun fişler için 6 sayfaya kadar çekim yapılır. Görsel, cihazdaki ML Kit ile (**cihaz içi OCR**) ya da ayrı bir **OCR servisine** (Python/FastAPI, PaddleOCR) işlenir. Sunucu servisi görseli yalnızca bellekte işler, diske yazmaz ve saklamaz. Hibrit yönlendirme: bulut eşitleme kapalıysa fotoğraf hiç cihazdan çıkmaz; açıkken çevrimiçiyse sunucu OCR'ı, çevrimdışıyken cihaz OCR'ı kullanılır. Çıkan ham metin **Go** backend'inde ayrıştırılır (tutar, tarih, işletme, kalemler, kategori), kullanıcı sonucu onaylar veya düzenler, kayıt **PostgreSQL**'e (çevrimdışıysa önce cihazdaki kuyruğa) yazılır. Ana ekranda haftalık/aylık özet, kategori dağılımı, aylık bütçeler ve tekrarlayan giderler gösterilir.
+Kullanıcı fişi **uygulama içi kamerayla** (canlı önizleme, hizalama kılavuzu, flaş ve dokunarak odak) veya galeriden çeker; uzun fişler için 6 sayfaya kadar çekim yapılır. Görsel, cihazdaki ML Kit ile (**cihaz içi OCR**) ya da ayrı bir **OCR servisine** (Python/FastAPI, PaddleOCR) işlenir. Sunucu servisi görseli saklamaz; büyük yüklemeler istek süresince geçici dosyaya taşabilir (bkz. Bakım B2). Hibrit yönlendirme: bulut eşitleme kapalıysa fotoğraf hiç cihazdan çıkmaz; açıkken çevrimiçiyse sunucu OCR'ı, çevrimdışıyken cihaz OCR'ı kullanılır. Çıkan ham metin **Go** backend'inde ayrıştırılır (tutar, tarih, işletme, kalemler, kategori), kullanıcı sonucu onaylar veya düzenler, kayıt **PostgreSQL**'e (çevrimdışıysa önce cihazdaki kuyruğa) yazılır. Ana ekranda haftalık/aylık özet, kategori dağılımı, aylık bütçeler ve tekrarlayan giderler gösterilir.
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,7 @@ flowchart LR
   A -->|ML Kit| M[Cihaz içi OCR]
   C -->|OCR_SERVICE_URL| E[OCR Service]
   E --> P[PaddleOCR]
-  E --> Q[Özel OCR - planlı]
+  E --> Q[PP-OCRv5 denemesi - planlı]
   B -->|internal API| C
   C -->|internal API| B
   B --> D[(PostgreSQL: auth şeması)]
@@ -33,7 +33,7 @@ flowchart LR
 - Strategy + Factory Registry deseni üç katmanda aynı biçimde uygulanır: OCR servisi (`services/ocr/ocr/`), Expense servisi (`internal/scan`, `ocr_engine.go`), mobil uygulama (`lib/ocr/ocr_engine.dart`).
 - Sunucu motoru seçimi: istek parametresi `?engine=`, `X-OCR-Engine` başlığı veya `OCR_ENGINE` ortam değişkeni (varsayılan `paddleocr`). Değerler: `paddleocr`, `custom`.
 - Ortak yanıt biçimi: `raw_text`, `blocks`, `confidence`, `engine`, `model_version`, `elapsed_ms`.
-- `custom` motoru şu an yer tutucudur (stub). Model hazır olunca yalnızca `custom_engine.py` içindeki model yükleme ve çıkarım kısmı değişir.
+- `custom` motoru şu an yer tutucudur (stub). Model hazır olunca yalnızca `custom_engine.py` içindeki model yükleme ve çıkarım kısmı değişir; o zamana dek seçenek gizlenecek (Bakım B3).
 - Tercihler ekranında "Fiş okuma" modu (Otomatik / Sunucu / Cihaz) ve "Sunucu OCR motoru" seçilir; seçimler cihazda saklanır.
 
 **Mimari kararlar**
@@ -54,7 +54,7 @@ flowchart LR
 | 3. Harcama CRUD ve rapor | 1 hafta | `/expenses` CRUD, `/reports/summary?period=week\|month` | FR-4.1 - 4.3 | Tamam |
 | 4. Flutter temel | 1 hafta | Giriş/kayıt ekranları, token saklama (secure storage), API istemcisi, navigasyon | FR-1 | Tamam |
 | 5. Kamera ve OCR | 1 hafta | **Uygulama içi kamera**, izin akışı, OCR servisi (PaddleOCR), cihaz içi OCR, motor soyutlaması, görseli saklamama | FR-2.1 - 2.4, NFR-1, NFR-2 | Tamam (OCR süre ölçümü açık) |
-| 5b. Özel OCR ve motor seçimi | Belirsiz (model hazır olunca) | Özel OCR modelinin eğitimi ve `custom` motoruna bağlanması, motor karşılaştırma testleri | FR-2 | Bekliyor |
+| 5b. OCR motoru iyileştirme | Önce kısa deneme | Hazır PP-OCRv5 Latin modelini denemek; eğitim kararı sonuca bağlı | FR-2 | Bekliyor |
 | 6. Önizleme/override ve liste | 1 hafta | Onay ekranı, düzenleme, kaydet, harcama listesi, güncelle/sil | FR-3.3, 3.4, FR-4.2 | Büyük ölçüde tamam |
 | 7. Analiz ekranı | 4-5 gün | Haftalık/aylık özet, kategori dağılımı, boş durum | FR-4.3, UC-03 | Tamam (grafik kütüphanesi kullanılmadı) |
 | 8. Hata yönetimi ve test | 1 hafta | İzin reddi, okunamayan fiş modalı, ağ hatası, birim/entegrasyon/widget testleri | Bölüm 8 | Tamam (E2E senaryo açık) |
@@ -103,18 +103,22 @@ Fazlar sonradan netleşen ihtiyaçlara göre genişlemiştir; Faz 10 ilk plana d
 - [x] Strategy + Factory Registry: OCR servisi, Expense servisi ve mobil istemcide aynı desen
 - [x] **Cihaz içi OCR** (ML Kit) + hibrit yönlendirme (Otomatik / Sunucu / Cihaz)
 - [x] Geçici görüntü dosyasını okuduktan sonra `finally` bloğunda sil; galeri orijinaline dokunma (`readAndDelete`, `picked_image_test.dart`) (FR-2.3)
-- [ ] Baş aşağı okunan tutarlar: PaddleOCR açı sınıflandırıcısı kısa tutar kutularını bazen ters çeviriyor (`*89,90` → `06'68*`, `%08` → `80%`), kalem düşüyor ve toplam uyuşmazlığı uyarısı çıkıyor. 2026-12-04'te sentetik fişin yeniden sıkıştırılmış kopyalarıyla görüldü. Denenecek: `OCR_USE_ANGLE_CLS=false` ya da sınıflandırıcı eşiği, `services/ocr/eval` ile ölçerek
-- [ ] OCR süresini ölç ve logla (`elapsed_ms` yanıtta var; hedef değerle karşılaştırma ve raporlama yok). Hedef sunucu tarafında < 3 sn, PaddleOCR ile gerçek ölçüme göre güncellenecek.
-- [ ] OCR servisinin görseli diske yazmadığını, loglamadığını ve saklamadığını test ile doğrula. Görsel yalnızca istek süresince bellekte kalır.
+- [ ] Baş aşağı okunan tutarlar: PaddleOCR açı sınıflandırıcısı kısa tutar kutularını bazen ters çeviriyor (`*89,90` → `06'68*`, `%08` → `80%`), kalem düşüyor. 2026-12-04'te sentetik fişin yeniden sıkıştırılmış kopyalarıyla görüldü.
+  - [ ] `OCR_USE_ANGLE_CLS` ayarını compose ile servise geçir; sınıflandırıcı eşiğini `config.py`'ye ekle; ikisi için `evaluate.py`'ye deney kolu aç
+  - [ ] Hatalı sentetik fişi ve gerçekten 180° dönük bir fişi değerlendirme setine ekle
+  - Kabul: ters okunan tutar 0; toplam 6/9 ve kalem 174/202 gerilemez
+- [ ] OCR süresini ölç: ev sunucusunda, aynı fiş setiyle medyan ve p95. Hedef sunucu tarafında < 3 sn. Yalnızca süre, motor ve sayfa sayısı loglanır; fiş metni loglanmaz.
+- [ ] OCR servisinin görseli kalıcı saklamadığını ve loglamadığını test et. Test **1 MB'tan büyük** görselle yapılır (küçük görsel zaten bellekte kalır; bkz. Bakım B2).
 
-### Faz 5b: Özel OCR ve motor seçimi
-- [ ] Eğitim verisi: Faz 0'daki gerçek fiş örneklerini etiketle ve genişlet
-- [ ] Fişe özel model (ONNX Runtime, TorchScript veya TFLite) eğit ve değerlendir
-- [ ] `custom_engine.py` içinde `_load_model` ve `_run_inference` uygula, stub'ı kaldır
-- [x] Tercihler ekranında sunucu OCR motoru seçici (PaddleOCR / Özel OCR), seçim cihazda kalıcı (`pref_ocr_engine`)
+### Faz 5b: OCR motoru iyileştirme
+Karar (2026-12-31): 9 etiketli fiş değerlendirmeye yeter, model eğitmeye yetmez. Önce Türkçe harfleri (ş, ğ, İ) destekleyen hazır model denenir.
+- [ ] Deneme: üretime dokunmadan ayrı bir konteynerde `latin_PP-OCRv5_mobile_rec` modelini mevcut 9 fişte çalıştır, aynı `ground_truth.json` ile karşılaştır
+  - Devam: toplam > 6/9, kalem > 174/202 ve süre ev sunucusunda < 3 sn ise modeli motor olarak ekle
+  - Dur: değilse 5b askıya alınır; eğitim verisi toplamak ayrı bir karar olur
+- [ ] Sonucu belgele (doğruluk, süre, model sürümü)
+- [ ] Model hazır olana dek "Custom OCR" seçeneğini gizle, kayıtlı `custom` tercihini `paddleocr` say (bkz. Bakım B3)
+- [x] Tercihler ekranında sunucu OCR motoru seçici, seçim cihazda kalıcı (`pref_ocr_engine`)
 - [x] Seçilen motoru OCR isteğiyle (`engine` parametresi) gönder (yanıttaki `engine`/`model_version` OCR `metadata` ile istemciye iletilir, fişe kaydedilmez)
-- [ ] Karşılaştırma: aynı fiş setinde iki motorun tutar doğruluğu ve süresini ölç, sonucu belgele
-- [ ] Özel motor yüklenemezse PaddleOCR'a düşme davranışını belirle ve kullanıcıya bildir
 
 ### Faz 6-7: Kullanıcı arayüzü
 - [x] Önizleme formu: tutar, tarih, kategori, işletme adı ve kalemler tek ekranda (`receipt_form_page.dart`); fotoğraflar fişe eklenir
@@ -153,8 +157,8 @@ Fazlar sonradan netleşen ihtiyaçlara göre genişlemiştir; Faz 10 ilk plana d
 | OCR kalitesi düşük (buruşuk, soluk termal fiş) | Yüksek | Uygulama içi kamerada çekim rehberi çerçevesi, flaş/fener ve dokunarak odak (uygulandı), çok sayfalı çekim, manuel giriş yedeği |
 | Fiş şablonlarının çeşitliliği | Orta | Test seti büyüt, kuralları veri odaklı tut, kullanıcıya özel öğrenilen kurallar |
 | PaddleOCR sunucuda ağır çalışır (CPU süresi, imaj boyutu, bellek) | Orta | Mobile model varyantı, çıkarım kilidi + işçi süreçleri, bellek sınırı, ölçüm ve loglama, gerekirse GPU seçeneği (`OCR_USE_GPU`) |
-| Özel OCR modeli PaddleOCR kalitesine ulaşamaz | Orta | Varsayılan motor PaddleOCR kalır, motor seçimi kullanıcıya açık, karşılaştırma testi |
-| Görselin ağ üzerinden OCR servisine gitmesi (gizlilik) | Orta | Bulut eşitleme kapalıyken cihaz OCR'ı zorunlu (fotoğraf cihazdan çıkmaz), servis içi ağ, OCR servisi diske yazmaz ve saklamaz |
+| Yeni OCR modeli bugünkü kaliteyi geçemez | Orta | Varsayılan motor PaddleOCR kalır; önce 9 fişlik deneme, geçme ve durma ölçütleri Faz 5b'de |
+| Görselin ağ üzerinden OCR servisine gitmesi (gizlilik) | Orta | Bulut eşitleme kapalıyken cihaz OCR'ı zorunlu (fotoğraf cihazdan çıkmaz), servis içi ağ, OCR servisi görseli saklamaz (geçici dosya: Bakım B2) |
 | Fiş fotoğraflarının sunucuda saklanması (KVKK/gizlilik) | Orta | Yalnızca sahibinin JWT'siyle erişim (sahiplik JOIN ile doğrulanır), fiş silinince CASCADE ile silinir, hesap silmede tüm veri temizlenir, jpeg/png/webp dışı reddedilir; veri büyürse dosya sistemi/nesne depolamaya taşınır (Bölüm 7) |
 | Kamera/izin farklılıkları (cihaz, işletim sistemi sürümü) | Orta | Donanım `ScanCameraPort` arkasında; açılamazsa yedek ekran (galeri/manuel), her cihazda gerçek kamera elle doğrulanmalı |
 | JWT sırrının kod içinde kalması | Orta | `.env` ve compose değişkenleri; `APP_ENV=production` zayıf sırları reddeder; isteğe bağlı EdDSA anahtar çifti |
@@ -166,48 +170,95 @@ Fazlar sonradan netleşen ihtiyaçlara göre genişlemiştir; Faz 10 ilk plana d
 1. **Servis ayrımı**: Tek Postgres, ayrı şemalar (`auth`, `expense`); servisler birbirinin şemasına dokunmaz, internal API ile konuşur. (Karar verildi)
 2. **API gateway**: Üretimde Caddy ile tek origin (`/auth/*` → auth, diğerleri → expense). Geliştirmede istemci iki porta bağlanır. (Karar verildi)
 3. **Refresh token**: uygulandı (15 dk access + 30 gün tek kullanımlık refresh, DB'de hash'li; bkz. CLAUDE.md).
-4. **Ham metin saklama**: SRS "işlenmiş metin" saklandığını söylüyor. `raw_text` kolonunun tutulup tutulmayacağını belirle (KVKK açısından da önemli). (Açık)
+4. **Ham metin saklama**: `raw_text` veritabanında saklanmaz, yalnızca yanıtta döner. (Karar verildi)
 5. **Kategori listesi**: 11 sabit kategori ile başlandı; kullanıcıya özel kurallar ve anahtar kelimeler öğrenilir. Kullanıcı kategori ekleyemez. (Karar verildi)
-6. **Platform**: Android öncelikli ve doğrulanmış; iOS kodu hazır ama ana ekran widget hedefi ve cihaz doğrulaması Mac gerektirir. (Kısmen açık)
+6. **Platform**: Android. iOS kapsam dışı (2026-12-31): derleme ve doğrulama Mac gerektirir; mevcut iOS kaynakları depoda kalır. (Karar verildi)
 7. **Ağ hatasında kayıt**: Çözüldü: fiş çevrimdışı kuyruğa alınır, form verisi kaybolmaz.
+
+### SRS'ten sapmalar
+SRS ilk tasarımı anlatır. Ürün aşağıdaki kurallardan bilinçli olarak ayrılır.
+
+| SRS kuralı | Üründeki karar | Gerekçe | Doğrulama |
+|---|---|---|---|
+| Kapsam 1.2, FR-2.3, NFR-2: görsel sunucuya gitmez ve saklanmaz | Eşitleme açıkken (varsayılan) fotoğraf sunucuda okunur ve fişle birlikte hesaba özel saklanır; eşitleme kapalıyken cihazdan çıkmaz | Daha iyi okuma, cihazlar arası erişim | Erişim yalıtımı `isolation_pg_test.go` |
+| FR-2.2: metin ML Kit ile çıkarılır | Hibrit: çevrimiçiyken sunucu OCR'ı, çevrimdışıyken ML Kit | Okuma doğruluğu | `services/ocr/eval` |
+| NFR-1: ML Kit ortalaması < 1,5 sn | Kural geçerli, ölçülmedi; sunucu OCR'ı için ayrıca < 3 sn hedefi var | - | Açık: gerçek cihazda ölçülecek (yayın kontrolü) |
+| Bölüm 7-8: internet zorunlu, ağ kesintisinde kuyruğa alınmaz | Çevrimdışı çalışır, fiş kuyruğa alınır | Kullanıcı veri kaybetmesin | `app_state_test.dart` |
+| SRS'te yok: Faz 10 ve 15 | Uygulandı | Sonradan eklenen ihtiyaçlar | Faz maddelerindeki testler |
 
 ## 6. Kabul Kriterleri
 - [ ] `docker-compose up` ile servisler ek ayar olmadan çalışır; dışarıdan Postgres ve OCR portuna bağlanılamaz. (Yığın doğrulandı; temiz makinede son kontrol açık)
 - [x] Fiş çekimi (uygulama içi kamera) → önizleme → kayıt akışı çalışır.
-- [x] Fiş fotoğrafları yalnızca fişe bağlı ve hesaba özel saklanır: OCR servisi diske yazmaz/saklamaz, fiş silinince fotoğrafları da silinir, başka kullanıcı erişemez, cihazdaki geçici dosya silinmiştir (galeri orijinaline dokunulmaz).
+- [x] Fiş fotoğrafları yalnızca fişe bağlı ve hesaba özel saklanır: OCR servisi saklamaz (geçici dosya: Bakım B2), fiş silinince fotoğrafları da silinir, başka kullanıcı erişemez, cihazdaki geçici dosya silinmiştir (galeri orijinaline dokunulmaz).
 - [x] Uzun fişler için birden fazla fotoğraf (uygulama içi kamerada peş peşe çekim veya galeriden çoklu seçim) tek fiş olarak taranır; fotoğraflar fiş detayında görüntülenir.
 - [ ] OCR süresi ölçülür ve hedef değerin altındadır (sunucu tarafı).
-- [x] Tercihler'den OCR modu (Otomatik/Sunucu/Cihaz) ve sunucu motoru (PaddleOCR/Özel OCR) seçilebilir, seçilen motor OCR isteğinde kullanılır. (Özel motor hâlâ stub)
+- [x] Tercihler'den OCR modu (Otomatik/Sunucu/Cihaz) ve sunucu motoru (PaddleOCR/Özel OCR) seçilebilir, seçilen motor OCR isteğinde kullanılır. (Özel motor hâlâ stub; seçenek gizlenecek, Bakım B3)
 - [x] Haftalık ve aylık özetler doğru toplamları gösterir (`stats_test.dart`, `reports/summary` testleri).
 - [x] Bölüm 8'deki hata senaryoları çalışır (kamera izni reddi, okunamayan fiş, ağ hatası/çevrimdışı, oturum süresi dolması).
 
-## 7. Gelecek Fazlar
-Öncelik sırası önerisidir; her madde ayrı bir PR/faz olarak ele alınır.
+## 7. Sıradaki İşler ve Gelecek Fazlar
+İş sırası (2026-12-31 kararı); her madde ayrı bir PR olarak ele alınır:
+1. Bakım (B1-B5)
+2. Yayın kontrol listesi
+3. Baş aşağı okunan tutarlar (Faz 4-5), ardından hazır OCR modeli denemesi (Faz 5b)
+4. Faz 13a, Faz 14, Faz 13b
 
-### Faz 11: Go servisleri arası ortak modül sadeleştirmesi
+Ertelenen: Faz 11 ve 12 (somut bir ihtiyaç doğana kadar). Kapsam dışı: iOS.
+
+### Bakım
+- [ ] **B1. Bağımlılıklar:** Go, `golang.org/x/net` ve Alpine imajlarını desteklenen sürümlere yükselt; CI'a `govulncheck` ekle
+- [ ] **B2. OCR geçici dosyası:** OCR konteynerinde `/tmp` için `tmpfs` kullan (1 MB'ı aşan yüklemeler geçici dosyaya taşar); 1 MB üstü görselle test et
+- [ ] **B3. Custom OCR seçeneği:** çalışan bir model gelene dek gizle; kayıtlı `custom` tercihi `paddleocr` sayılsın
+- [ ] **B4. Yedek ve dağıtım:** otomatik, şifreli dış yedek; sır içermeyen dağıtım dosyalarını `deploy/` altında sürümle
+- [ ] **B5. Gizlilik metni ve loglar:** yedeklerin saklama süresini metne ekle; konteyner loglarına boyut ve dosya sınırı koy
+
+### Yayın kontrol listesi (v1.0.x)
+Yeni özelliklerden önce, gerçek bir Android cihazda tamamlanır.
+- [ ] Release APK ile `https://api.fissio.dev` üzerinden kayıt, giriş, tarama ve eşitleme
+- [ ] Uygulama içi kamera: flaş/fener, odak, ön plan-arka plan geçişi
+- [ ] Ana ekran widget'ları ve renk temaları
+- [ ] `.eml` ve PDF paylaşımı; gerçek bir GİB e-Arşiv PDF'i
+- [ ] ML Kit süresi: ortalama < 1,5 sn (NFR-1)
+- [ ] E-posta aktarımı üretim adresinde (bkz. Diğer açık işler)
+- [ ] Android geliştirici doğrulaması: Play dışı dağıtım için kayıt gereği ve tarihi kontrol edilir
+
+### Faz 11: Go servisleri arası ortak modül sadeleştirmesi (ertelendi)
+Karar (2026-12-31): kopya kod küçük ve sözleşme testleriyle korunuyor; ihtiyaç doğana kadar yapılmaz.
+
 Bugün `auth` ve `expense` ayrı `go.mod` dosyalarıdır; `jwt.go` (token doğrulama), hata kodu sözleşmesi, ortam değişkeni okuma yardımcıları (`envint`), CORS/internal-token ara katmanları iki yerde kopyadır ve yalnızca `contract_test.go` ikilisiyle senkron tutulur.
 - [ ] Ortak paketi belirle (JWT doğrulama, hata kodları, config yardımcıları, internal-token middleware) ve `go.work` + ortak `internal`/`pkg` modülü ile tek kaynağa indir
 - [ ] Kopya testleri (`contract_test.go`, `envint_test.go`, `accesskeys_test.go`) tek yerde birleştir; davranış değişmediğini mevcut testlerle kanıtla
 - [ ] Docker imajlarının ortak modülü derleme bağlamına alması (`.dockerignore`, katman önbelleği)
 
-### Faz 12: `ledger` / `media` paket ayrımı (expense)
+### Faz 12: `ledger` / `media` paket ayrımı (expense) (ertelendi)
+Karar (2026-12-31): toplu taşıma yapılmaz; Faz 13-14 dokundukça parça parça ayrılır.
+
 `package main` içinde ~2.500 satır handler/DB/gin birbirine bağlı; saf mantık (`receiptparse`, `scan`) zaten ayrıldı, kalan kısım ertelendi.
 - [ ] `internal/ledger`: harcamalar, profiller, bütçeler, tekrarlayan giderler, kurallar, raporlar (HTTP'den bağımsız servis katmanı + depo arayüzü)
 - [ ] `internal/media`: fiş fotoğrafları ve avatarlar, `BlobStore` arayüzü (Postgres `bytea` uygulaması; ileride dosya sistemi/nesne depolama)
 - [ ] Taşıma sırasında davranış korunur: `isolation_pg_test`, `integration_pg_test`, OpenAPI rota testi yeşil kalır
 
 ### Faz 13: Ürün bazlı fiyat değişimi ve enflasyon takibi
-Bugün kalemler fişin JSONB alanında `{name, amount, category_id}` olarak durur; ürün kimliği ve birim fiyat yok.
-- [ ] Kalem adı normalizasyonu ve eşleştirme (marka/gramaj, `foldTR`, benzerlik) ile `expense.products` tablosu
-- [ ] Adet/birim fiyat çıkarımı (ayrıştırıcıdaki miktar satırlarından) ve ürün başına fiyat zaman serisi
-- [ ] Mobil: ürün/sepet fiyat geçmişi grafiği, "bu ürün X% zamlandı" uyarısı, kişisel enflasyon (sık alınan sepet) göstergesi
-- [ ] Gizlilik: yalnızca kullanıcının kendi verisinden; cihaz içi hesaplama seçeneği (eşitleme kapalıysa)
+Bugün kalemler `{name, amount, category_id}` olarak saklanır. Miktar ve birim fiyat saklanmadığı, ham metin de tutulmadığı için geçmiş fişler sonradan doldurulamaz. Bu yüzden faz ikiye bölündü (2026-12-31).
+
+**13a. Miktar ve birim fiyatı sakla (erken yapılır)**
+- [ ] Ayrıştırıcıdaki miktar satırlarından miktar ve birim fiyatı çıkar (Go otorite, Dart ikizi, ortak altın vektörler)
+- [ ] İki alanı isteğe bağlı olarak kalemlerde sakla: OpenAPI, toplu yükleme, JSON yedeği ve eşitleme kapalı kullanım dahil
+- [ ] Alanları tanımayan eski uygulama sürümü bir fişi düzenlediğinde yeni alanlar silinmez (test ile)
+
+**13b. Eşleştirme ve grafik**
+- [ ] Önce kendi dışa aktarılan verinle ad eşleştirmeyi elle dene; sonuç yetersizse faz durur
+- [ ] Kalem adı normalizasyonu hesaplanan bir anahtarla başlar; `expense.products` tablosu ancak gerekirse eklenir
+- [ ] Mobil: ürün fiyat geçmişi grafiği, zam uyarısı, kişisel enflasyon göstergesi
+- [ ] Gizlilik: yalnızca kullanıcının kendi verisi; eşitleme kapalıyken cihaz içi hesaplama
 
 ### Faz 14: Garanti ve iade süresi takibi
-- [ ] Fişe isteğe bağlı "garanti bitişi" ve "iade son günü" alanları (`expenses` sütunları, `/expenses` ve toplu yükleme, JSON yedeği ve OpenAPI güncellemesi)
-- [ ] Fiş formunda hızlı seçici (14 gün iade, 1/2 yıl garanti) ve işletme türüne göre öneri
-- [ ] Yaklaşan bitişler listesi ve hatırlatma bildirimleri (tekrarlayan gider hatırlatma altyapısı `planReminders` yeniden kullanılır)
-- [ ] Fiş fotoğrafı garanti belgesi olarak kolay erişim (fiş detayında "garanti" filtresi)
+Karar (2026-12-31): garanti fişe değil **ürüne (kaleme)** bağlıdır; aynı fişteki iki ürünün süresi farklı olabilir.
+- [ ] Kalem düzeyinde isteğe bağlı "garanti bitişi" ve "iade son günü" (OpenAPI, toplu yükleme ve JSON yedeği dahil)
+- [ ] Güncellemede "alan gönderilmedi = koru" ile "alanı temizle" ayrılır; eski uygulama sürümü tarihleri silmez (test ile)
+- [ ] Süreler düzenlenebilir öneridir, kesin hukuki bilgi olarak gösterilmez. Yeni ürün garantisi ve mesafeli satıştaki cayma süresi mevzuat tam metninden teyit edilir; cayma süresi mağaza alışverişine önerilmez
+- [ ] Yaklaşan bitişler listesi ve bildirimler (`planReminders` yalnızca tekrarlayan giderler içindir; ayrı bir planlayıcı gerekir)
+- [ ] Fiş fotoğrafına garanti belgesi olarak kolay erişim
 
 ### Faz 15: Çok kanallı dijital fiş, akıllı birleştirme ve e-posta aktarımı (uygulandı)
 Dijital fiş yalnızca PDF değildi; Yemeksepeti/Trendyol/Google Play/Spotify gibi platformlar HTML e-posta gövdesinde sipariş özeti, günler sonra e-Arşiv PDF'i yollar.
@@ -224,8 +275,4 @@ Dijital fiş yalnızca PDF değildi; Yemeksepeti/Trendyol/Google Play/Spotify gi
 
 ### Diğer açık işler
 - [ ] E-posta aktarımını üretim adresinde doğrula: Worker'da `FISSIO_API_BASE=https://api.fissio.dev`, `INBOUND_WEBHOOK_SECRET` sunucudakiyle aynı, gerçek bir sipariş maili `expense.inbound_history`'de satır oluşturuyor
-- [ ] iOS ana ekran widget hedefi (Xcode, App Group, gece yarısı timeline yenilemesi; kaynak `ios/FissioWidget/` hazır)
-- [ ] Release derlemesinin https üzerinden gerçek cihazda doğrulanması (Caddy + güvenilir sertifika, `--dart-define=API_BASE=https://...`)
-- [ ] Uygulama içi kameranın gerçek cihazlarda (Android + iOS) elle doğrulanması: flaş/fener, odak, ön plan-arka plan geçişi
-- [ ] Özel OCR motoru (Faz 5b) ve motor karşılaştırması
-- [ ] Liste ekranında kaydırarak silme; E2E senaryo otomasyonu; OCR süre ölçümü ve raporu
+- [ ] Liste ekranında kaydırarak silme; E2E senaryo otomasyonu (önce compose üzerinde tek bir API akışı: kayıt, OTP, tarama, kaydetme, silme)

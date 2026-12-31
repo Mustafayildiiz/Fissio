@@ -161,8 +161,8 @@ Aynı testler her push ve PR'da [GitHub Actions](.github/workflows/ci.yml) üzer
 
 Çekirdek ürün, hesap ve eşitleme, bütçeler ve dijital fiş aktarımı çalışıyor; uygulama henüz mağazalarda değil. Açık kalan başlıca işler:
 
-- Fişe özel OCR modeli (`custom` motoru şimdilik yer tutucu).
-- iOS: kaynak kod hazır, widget ve paylaşım gerçek cihazda doğrulanmadı.
+- Türkçe harfleri daha iyi okuyan hazır bir OCR modelinin denenmesi (`custom` motoru şimdilik yer tutucu).
+- iOS şimdilik kapsam dışı: kaynak kod depoda, derlenip doğrulanmadı.
 - Gerçek bir GİB e-Arşiv PDF'iyle doğrulama ve e-posta aktarımının üretim adresinde doğrulanması.
 - Ürün bazlı fiyat takibi, garanti ve iade hatırlatmaları (planlandı).
 
