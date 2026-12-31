@@ -35,7 +35,7 @@ Yerel expense servisi (`localhost:8082`) internete açık değildir; geliştirme
    ```
 5. Bir sipariş mailini uygulamadaki yönlendirme adresine ilet; Ayarlar → E-Posta sihirbazı → "Son Aktarılan E-Postalar" listesinde satır çıkmalı. Veritabanından: `select received_at, status, reason from expense.inbound_history order by id desc limit 5;`
 
-**Geçicidir:** tünel kapanır ya da bilgisayar yeniden başlarsa adres değişir; adım 3 yinelenir. Bilgisayar kapalıyken gelen mail işlenmez ama reddedilmez de: kullanıcının kutusunda durur, sonradan Paylaş → Fissio ile eklenebilir. Kalıcı çözüm: Cloudflare Zero Trust → Networks → Tunnels → `fissio` → `cloudflared service install <TOKEN>` (yönetici PowerShell) → Public Hostname `api.<alan>` (Path `webhooks/inbound-email`, Service `HTTP localhost:8082`) → Worker'da `FISSIO_API_BASE=https://api.<alan>`.
+**Geçicidir:** tünel kapanır ya da bilgisayar yeniden başlarsa adres değişir; adım 3 yinelenir. Bilgisayar kapalıyken gelen mail işlenmez ama reddedilmez de: kullanıcının kutusunda durur, sonradan Paylaş → Fissio ile eklenebilir. Üretimde tünel ev sunucusunda çalışır ve Worker'da `FISSIO_API_BASE=https://api.fissio.dev` olmalıdır. Üretimdeki `fissio` tünelini geliştirme bilgisayarına **kurma** ve yönlendirmesini `localhost`'a çevirme: canlı API'yi bozabilir. Geliştirmede sabit adres gerekirse ayrı adlı bir tünel ve ayrı bir alt alan adı kullan.
 
 **Deploy sonrası kontrol listesi** (Worker kodunu "Edit code" ile yeniden deploy etmek Variables'ı silebilir): `FISSIO_API_BASE` dolu mu, `INBOUND_WEBHOOK_SECRET` (Secret) `.env` ile aynı mı, eski `WEBHOOK_URL` gibi kullanılmayan değişkenler silindi mi.
 

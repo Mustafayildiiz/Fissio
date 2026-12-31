@@ -163,7 +163,7 @@ Aynı testler her push ve PR'da [GitHub Actions](.github/workflows/ci.yml) üzer
 
 - Fişe özel OCR modeli (`custom` motoru şimdilik yer tutucu).
 - iOS: kaynak kod hazır, widget ve paylaşım gerçek cihazda doğrulanmadı.
-- Gerçek bir GİB e-Arşiv PDF'iyle doğrulama ve e-posta aktarımı için kalıcı tünel.
+- Gerçek bir GİB e-Arşiv PDF'iyle doğrulama ve e-posta aktarımının üretim adresinde doğrulanması.
 - Ürün bazlı fiyat takibi, garanti ve iade hatırlatmaları (planlandı).
 
 Fissio, Yazılım Mühendisliğinde Gelişmeler (YMG) dersi kapsamında başlayan bir projedir.
