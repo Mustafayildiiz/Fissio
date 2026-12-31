@@ -21,21 +21,27 @@
 
 5. Sunucuda `INBOUND_EMAIL_DOMAIN` ve `INBOUND_WEBHOOK_SECRET` dolu olmalı (`.env.example`).
 
-## Geliştirmede Quick Tunnel ile kullanım
+## Üretim
 
-Yerel expense servisi (`localhost:8082`) internete açık değildir; geliştirmede Worker ona Quick Tunnel ile ulaşır.
+Worker'da `FISSIO_API_BASE=https://api.fissio.dev` olmalıdır. Bu değer ve üretim tüneli geliştirme için **değiştirilmez**: gerçek kullanıcıların mailleri geliştirme bilgisayarına gider ya da canlı API bozulur.
 
-1. `cloudflared tunnel --url http://localhost:8082` çalıştır, pencereyi açık tut.
-2. Adres çıktıda görünmüyorsa: `curl http://127.0.0.1:20241/quicktunnel` → `{"hostname":"x-y-z.trycloudflare.com"}` (metrics portu 20241-20250 arası seçilir).
-3. Worker'da `FISSIO_API_BASE=https://x-y-z.trycloudflare.com` ayarla ve deploy et.
-4. Doğrula: yanlış sırla istek **401** dönmeli (uç ayakta demektir):
+Doğrulama: yanlış sırla istek **401** dönmeli (uç ayakta demektir):
 
-   ```bash
-   curl -s -o /dev/null -w "%{http_code}" -X POST -H "X-Webhook-Secret: x" https://x-y-z.trycloudflare.com/webhooks/inbound-email
-   ```
-5. Bir sipariş mailini uygulamadaki yönlendirme adresine ilet; Ayarlar → E-Posta sihirbazı → "Son Aktarılan E-Postalar" listesinde satır çıkmalı. Veritabanından: `select received_at, status, reason from expense.inbound_history order by id desc limit 5;`
+```bash
+curl -s -o /dev/null -w "%{http_code}" -X POST -H "X-Webhook-Secret: x" https://api.fissio.dev/webhooks/inbound-email
+```
 
-**Geçicidir:** tünel kapanır ya da bilgisayar yeniden başlarsa adres değişir; adım 3 yinelenir. Bilgisayar kapalıyken gelen mail işlenmez ama reddedilmez de: kullanıcının kutusunda durur, sonradan Paylaş → Fissio ile eklenebilir. Üretimde tünel ev sunucusunda çalışır ve Worker'da `FISSIO_API_BASE=https://api.fissio.dev` olmalıdır. Üretimdeki `fissio` tünelini geliştirme bilgisayarına **kurma** ve yönlendirmesini `localhost`'a çevirme: canlı API'yi bozabilir. Geliştirmede sabit adres gerekirse ayrı adlı bir tünel ve ayrı bir alt alan adı kullan.
+Ardından bir sipariş mailini uygulamadaki yönlendirme adresine ilet; Ayarlar → E-Posta sihirbazı → "Son Aktarılan E-Postalar" listesinde satır çıkmalı. Veritabanından: `select received_at, status, reason from expense.inbound_history order by id desc limit 5;`
+
+## Geliştirmede deneme
+
+Cloudflare gerekmez: örnek bir `.eml` dosyasını doğrudan yerel servise gönder. `<ALIAS>` yerel hesabındaki yönlendirme adresi, `<SIR>` yerel `.env` içindeki `INBOUND_WEBHOOK_SECRET` değeridir.
+
+```bash
+curl -s -X POST -H "X-Webhook-Secret: <SIR>" -H "Content-Type: message/rfc822" --data-binary @ornek.eml "http://localhost:8082/webhooks/inbound-email?rcpt=<ALIAS>"
+```
+
+Uçtan uca deneme gerekirse **ayrı bir Worker ve ayrı bir alt alan adı** kullan (kendi Email Routing kuralıyla). O Worker yerel servise Quick Tunnel ile ulaşabilir: `cloudflared tunnel --url http://localhost:8082`. Adres (`*.trycloudflare.com`) tünel her açıldığında değişir ve yalnızca geliştirme Worker'ının `FISSIO_API_BASE` değerine yazılır.
 
 **Deploy sonrası kontrol listesi** (Worker kodunu "Edit code" ile yeniden deploy etmek Variables'ı silebilir): `FISSIO_API_BASE` dolu mu, `INBOUND_WEBHOOK_SECRET` (Secret) `.env` ile aynı mı, eski `WEBHOOK_URL` gibi kullanılmayan değişkenler silindi mi.
 
