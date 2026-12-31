@@ -33,3 +33,8 @@ services/ocr/eval/receipts/
 
 # OCR eval: ham kutu dokumleri (eval/dump_blocks.py uretir)
 services/ocr/eval/blocks_*.json
+
+# Android imza anahtarlari
+key.properties
+*.jks
+*.keystore
