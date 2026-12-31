@@ -17,7 +17,7 @@
   <a href="https://github.com/Mustafayildiiz/Fissio/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Mustafayildiiz/Fissio/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="Lisans: tüm hakları saklı" src="https://img.shields.io/badge/lisans-t%C3%BCm%20haklar%C4%B1%20sakl%C4%B1-EC3013"></a>
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-mobil-02569B?logo=flutter&logoColor=white">
-  <img alt="Go 1.25" src="https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white">
+  <img alt="Go 1.27" src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white">
   <img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white">
   <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white">
 </p>
