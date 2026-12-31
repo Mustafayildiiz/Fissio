@@ -35,7 +35,7 @@ void main() {
     expect(find.byType(ReceiptFormPage), findsOneWidget);
   });
 
-  testWidgets('Tercihler: tüm modlar ve motorlar listelenir, seçim kalıcıdır', (tester) async {
+  testWidgets('Tercihler: tüm modlar listelenir ve kalıcıdır; tek motor varken motor seçici yok', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final prefs = MemPrefs();
     final saved = themeController;
@@ -49,27 +49,23 @@ void main() {
     for (final t in ['Otomatik', 'Sunucu', 'Cihaz']) {
       expect(find.text(t), findsWidgets);
     }
+    expect(appState.ocrFactory.selectableEngines, ['paddleocr']);
+    expect(find.byKey(const ValueKey('ocr-engine')), findsNothing);
+    expect(find.text('Sunucu OCR motoru'), findsNothing);
     for (final e in appState.ocrFactory.availableEngines) {
-      expect(find.text(ocrEngineLabel(e)), findsOneWidget);
+      expect(find.text(ocrEngineLabel(e)), findsNothing);
     }
 
     await tester.tap(find.text('Cihaz'));
     await tester.pump();
     expect(saved.ocrMode, OcrMode.onDevice);
-    await tester.tap(find.text(ocrEngineLabel('custom')));
-    await tester.pump();
-    expect(saved.ocrEngine, 'custom');
 
     // Kalıcılık: aynı depodan yeni denetleyici okur.
     final c = ThemeController(store: prefs);
     await c.setOcrMode(OcrMode.server);
-    await c.setOcrEngine('custom');
     final reloaded = ThemeController(store: prefs);
     await reloaded.load();
     expect(reloaded.ocrMode, OcrMode.server);
-    expect(reloaded.ocrEngine, 'custom');
-    expect(prefs.data[ThemeController.ocrEngineKey], 'custom');
     await saved.setOcrMode(OcrMode.auto);
-    await saved.setOcrEngine('paddleocr');
   });
 }

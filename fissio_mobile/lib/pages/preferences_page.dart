@@ -161,25 +161,28 @@ class PreferencesPage extends StatelessWidget {
                         style: FissioText.body(c, size: 13, color: c.mute),
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    const SectionLabel('Sunucu OCR motoru'),
-                    const SizedBox(height: 8),
-                    SegmentedControl<String>(
-                      key: const ValueKey('ocr-engine'),
-                      value: themeController.ocrEngine,
-                      onChanged: themeController.setOcrEngine,
-                      items: [
-                        for (final e in appState.ocrFactory.availableEngines)
-                          SegmentItem(e, ocrEngineLabel(e), icon: LucideIcons.server),
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-                      child: Text(
-                        'Sunucu OCR kullanıldığında fişi okuyacak motor. Tarama ekranında otomatik uygulanır.',
-                        style: FissioText.body(c, size: 13, color: c.mute),
+                    // Tek seçenek varken seçici gösterilmez.
+                    if (appState.ocrFactory.selectableEngines.length > 1) ...[
+                      const SizedBox(height: 24),
+                      const SectionLabel('Sunucu OCR motoru'),
+                      const SizedBox(height: 8),
+                      SegmentedControl<String>(
+                        key: const ValueKey('ocr-engine'),
+                        value: themeController.ocrEngine,
+                        onChanged: themeController.setOcrEngine,
+                        items: [
+                          for (final e in appState.ocrFactory.selectableEngines)
+                            SegmentItem(e, ocrEngineLabel(e), icon: LucideIcons.server),
+                        ],
                       ),
-                    ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                        child: Text(
+                          'Sunucu OCR kullanıldığında fişi okuyacak motor. Tarama ekranında otomatik uygulanır.',
+                          style: FissioText.body(c, size: 13, color: c.mute),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     _SwitchCard(
                       switchKey: const Key('show-ocr-engine-switch'),

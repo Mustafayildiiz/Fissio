@@ -125,6 +125,11 @@ func (e *RemoteMicroserviceOcrEngine) ExtractText(ctx context.Context, image []b
 	return &out, nil
 }
 
+// engineRedirects: arkasinda calisan model olmayan motorlar (kanonik ad) -> yerine kullanilacak motor. "custom" bugun
+// yer tutucudur (OCR servisi 501 doner); v1.0.0 istemcileri onu hala secebildigi icin tarama paddleocr ile yapilir.
+// Faz 5b'de gercek model gelince YALNIZ buradaki "custom" girdisini silmek yeter (kayit ve takma adlar yerinde duruyor).
+var engineRedirects = map[string]string{"custom": "paddleocr"}
+
 // OcrEngineFactory manages registered OcrEngine strategies and resolves them at runtime.
 type OcrEngineFactory struct {
 	mu            sync.RWMutex
@@ -178,6 +183,9 @@ func (f *OcrEngineFactory) Resolve(requested string) (OcrEngine, error) {
 	canonical, ok := f.aliases[key]
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", ErrUnknownOcrEngine, requested)
+	}
+	if to, redirected := engineRedirects[canonical]; redirected {
+		canonical = to
 	}
 	eng, ok := f.engines[canonical]
 	if !ok {

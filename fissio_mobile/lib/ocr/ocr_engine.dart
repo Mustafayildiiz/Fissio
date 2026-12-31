@@ -135,6 +135,18 @@ class CustomOcrEngine implements OcrEngine {
   }
 }
 
+/// Sunucunun arkasında çalışan model bulunmayan motorlar: Tercihler'de listelenmez, kayıtlı tercihte
+/// [kDefaultOcrEngine] sayılır. Faz 5b'de model gelince yalnızca bu kümeden çıkarmak yeter.
+const kHiddenOcrEngines = {'custom'};
+
+const kDefaultOcrEngine = 'paddleocr';
+
+/// Saklanan `pref_ocr_engine` değerinden kullanılacak motor: boş ya da gizli motor → [kDefaultOcrEngine].
+String effectiveOcrEngine(String? stored) {
+  final e = stored?.trim().toLowerCase() ?? '';
+  return e.isEmpty || kHiddenOcrEngines.contains(e) ? kDefaultOcrEngine : e;
+}
+
 /// Sunucu OCR motorunun kullanıcıya gösterilen adı.
 String ocrEngineLabel(String e) => e == 'paddleocr' ? 'PP-OCRv4 Mobile' : 'Custom OCR';
 
@@ -197,6 +209,10 @@ class OcrEngineFactory {
   }
 
   List<String> get availableEngines => _builders.keys.toList()..sort();
+
+  /// Kullanıcının seçebileceği motorlar (kayıtlı olanlar, [kHiddenOcrEngines] hariç).
+  List<String> get selectableEngines =>
+      [for (final e in availableEngines) if (!kHiddenOcrEngines.contains(e)) e];
 
   OcrEngine resolve(ApiClient api, {String? engineName}) {
     final key = (engineName ?? defaultEngine).trim().toLowerCase();

@@ -83,6 +83,9 @@ class FakeBackend {
 
   /// Her `/receipts/scan` çağrısındaki sayfa (file parçası) sayısı; `scanScript` doluysa sıradaki yanıt aynen döner.
   final List<int> scanFileCounts = [];
+
+  /// Her `/receipts/scan` isteğinin `engine` alanı.
+  final List<String?> scanEngines = [];
   final List<Map<String, dynamic>> scanScript = [];
   String lastCode = '123456';
   final Set<String> failPaths = {}; // "METHOD /path" -> 500
@@ -278,6 +281,7 @@ class FakeBackend {
     if (path == '/receipts/scan' && m == 'POST') {
       scanCalls++;
       scanFileCounts.add(RegExp('name="file"').allMatches(body).length);
+      scanEngines.add(RegExp(r'name="engine"\r\n\r\n([^\r\n]*)').firstMatch(body)?[1]);
       if (scanScript.isNotEmpty) return _json(200, scanScript.removeAt(0));
       return _json(200, {
         'ocr': {'raw_text': 'SUNUCU OCR', 'engine': 'paddleocr'},
