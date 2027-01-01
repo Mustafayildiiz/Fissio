@@ -211,8 +211,8 @@ SRS ilk tasarımı anlatır. Ürün aşağıdaki kurallardan bilinçli olarak ay
 Fırsat oldukça: E2E akışı, kaydırarak silme, temiz makinede kurulum denemesi, Faz 9'un kalanları. Ertelenen: Faz 11 (somut bir ihtiyaç doğana kadar) ve Faz 12'nin toplu taşıması (Faz 13-14 dokundukça parça parça ayrılır). Kapsam dışı: iOS.
 
 ### Bakım
-- [ ] **B1. Bağımlılıklar:** Go ≥ 1.26, `golang.org/x/net` ≥ 0.62.0, desteklenen bir Alpine sürümü. Kabul: CI'da `govulncheck` temiz, testler yeşil, `CLAUDE.md`'deki eski sürüm sabitleme kuralı güncel
-- [ ] **B2. Dağıtım dosyaları:** üretimde kullanılan, sır içermeyen dosyaları `deploy/` altına al. Kabul: tek geçerli dağıtım tarifi kalır (`docker-compose.prod.yml` ve README "Yayına alma" buna göre güncellenir), imajlar git sürümüyle etiketlenir
+- [x] **B1. Bağımlılıklar (PR 12):** Go ≥ 1.26, `golang.org/x/net` ≥ 0.62.0, desteklenen bir Alpine sürümü. Kabul: CI'da `govulncheck` temiz, testler yeşil, `AGENTS.md`'deki eski sürüm sabitleme kuralı güncel
+- [x] **B2. Dağıtım dosyaları:** üretimde kullanılan, sır içermeyen dosyaları `deploy/` altına al. Kabul: tek geçerli dağıtım tarifi kalır (`deploy/`, `docs/deployment.md`; eski `docker-compose.prod.yml` ve kök `Caddyfile` kaldırıldı), imajlar git sürümüyle etiketlenir
 - [x] **B3. Custom OCR seçeneği:** çalışan bir model gelene dek gizle; kayıtlı `custom` tercihi `paddleocr` sayılsın
 - [ ] **B4. OCR geçici dosyası ve loglar:** hem geliştirme hem `deploy/` compose'unda OCR için boyut sınırlı `/tmp` `tmpfs` (1 MB'ı aşan yüklemeler geçici dosyaya taşar) ve tüm servislere log boyutu/dosya sınırı. Kabul: 1 MB üstü görselle test; `app.py`'deki "diske yazılmaz" açıklamaları gerçeğe uygun
 - [ ] **B5. Dış yedek ve gizlilik metni:** haftalık, otomatik, şifreli dış yedek; son 4 kopya tutulur. Kabul: dış kopyadan bir geri yükleme başarılı; gizlilik metni sunucudaki ve dıştaki yedeklerin saklama süresini yazar
