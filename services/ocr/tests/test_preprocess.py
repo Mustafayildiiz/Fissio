@@ -16,7 +16,14 @@ except ImportError:  # pragma: no cover
 
 from ocr.base import OcrTextBlock
 from ocr.paddle_engine import PaddleOcrEngine
-from ocr.postprocess import dedupe_blocks, fix_turkish_glyphs, group_receipt_rows, local_slope_fn, refine_slope_fn
+from ocr.postprocess import (
+    dedupe_blocks,
+    fix_turkish_glyphs,
+    group_receipt_rows,
+    local_slope_fn,
+    receipt_rows,
+    refine_slope_fn,
+)
 
 if HAS_CV:
     from ocr.preprocess import apply_clahe, preprocess_receipt, upscale_if_small
@@ -234,6 +241,21 @@ class RefineSlopeTests(unittest.TestCase):
         blocks = [OcrTextBlock("kutusuz", 0.9, None), OcrTextBlock("X", 0.9, _box(0, 40, 100, 60))]
         rows = group_receipt_rows(blocks, lambda y: 0.0)
         self.assertEqual(sum(len(r) for r in rows), 2)
+
+
+class ReceiptRowsTests(unittest.TestCase):
+    def test_two_boxes_in_the_same_column_never_share_a_row(self) -> None:
+        # Satır aralığı (12) yazı yüksekliğinin (30) toleransından küçük: yine de iki tutar birleşmez.
+        blocks = [OcrTextBlock("1,00", 0.9, _box(500, 0, 560, 30)), OcrTextBlock("2,00", 0.9, _box(500, 12, 560, 42))]
+        self.assertEqual([[e[0].text for e in r] for r in group_receipt_rows(blocks, lambda y: 0.0)], [["1,00"], ["2,00"]])
+
+    def test_no_boxes_or_empty_input(self) -> None:
+        self.assertEqual(receipt_rows([]), [])
+        self.assertEqual(sum(len(r) for r in receipt_rows([OcrTextBlock("kutusuz", 0.9, None)])), 1)
+
+    def test_detector_scores_the_real_polygon(self) -> None:
+        # "fast" kip kıvrık, sık satırları hiç algılamaz.
+        self.assertEqual(PaddleOcrEngine()._build_paddle_kwargs("tr")["det_db_score_mode"], "slow")
 
 
 class SharedRowVectorsTests(unittest.TestCase):

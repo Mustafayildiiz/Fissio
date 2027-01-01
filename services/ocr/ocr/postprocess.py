@@ -222,6 +222,18 @@ def local_slope_fn(
     return slope_at
 
 
+def _text_height(block: OcrTextBlock) -> float:
+    """
+    Kutunun yazı yüksekliği: 4 köşeli kutuda sol ve sağ kenar yüksekliklerinin ortalaması. Dış çerçevenin
+    yüksekliği eğik ve uzun kutuda yazının iki katına çıkabilir; satır toleransı satır aralığını aşar ve
+    komşu satırlar birleşir.
+    """
+    ys = [p[1] for p in block.bbox]
+    if len(ys) == 4:
+        return max(1.0, ((ys[3] - ys[0]) + (ys[2] - ys[1])) / 2.0)
+    return max(1.0, max(ys) - min(ys))
+
+
 # Satır grubu girdisi: (blok, eğim düzeltmeli y, x_min, yükseklik, x_merkez, ham y_merkez).
 RowEntry = tuple[OcrTextBlock, float, float, float, float, float]
 
@@ -241,30 +253,111 @@ def group_receipt_rows(blocks: list[OcrTextBlock], slope_at) -> list[list[RowEnt
         y_raw = (min(ys) + max(ys)) / 2.0
         x_center = (min(xs) + max(xs)) / 2.0
         annotated.append(
-            (b, y_raw - slope_at(y_raw) * x_center, min(xs), max(1.0, max(ys) - min(ys)), x_center, y_raw)
+            (b, y_raw - slope_at(y_raw) * x_center, min(xs), _text_height(b), x_center, y_raw)
         )
     annotated.sort(key=lambda e: (e[1], e[2]))
 
     rows: list[list[RowEntry]] = []
     for entry in annotated:
-        if not rows:
+        best: tuple[float, list[RowEntry]] | None = None
+        for row in rows[-3:]:
+            miss = abs(entry[1] - sum(e[1] for e in row) / len(row))
+            avg_h = sum(e[3] for e in row) / len(row)
+            if miss > max(8.0, avg_h * 0.55) or (best is not None and miss >= best[0]):
+                continue
+            if not any(_same_column(e, entry) for e in row):
+                best = (miss, row)
+        if best is None:
             rows.append([entry])
-            continue
-        current = rows[-1]
-        avg_y = sum(e[1] for e in current) / len(current)
-        avg_h = sum(e[3] for e in current) / len(current)
-        if abs(entry[1] - avg_y) <= max(8.0, avg_h * 0.55):
-            current.append(entry)
         else:
-            rows.append([entry])
+            best[1].append(entry)
     return rows
+
+
+def _same_column(a: RowEntry, b: RowEntry) -> bool:
+    """Yatayda dar olanın yarısından çok örtüşen, düşeyde ayrı iki kutu alt alta iki satırdır; birleşemez."""
+    if not a[0].bbox or not b[0].bbox or abs(a[5] - b[5]) <= 0.3 * min(a[3], b[3]):
+        return False
+    a_right, b_right = max(p[0] for p in a[0].bbox), max(p[0] for p in b[0].bbox)
+    overlap = min(a_right, b_right) - max(a[2], b[2])
+    return overlap > 0.5 * min(a_right - a[2], b_right - b[2])
+
+
+def edge_slope_fn(
+    blocks: list[OcrTextBlock],
+    base_fn,
+    *,
+    neighbors: int = 7,
+    max_slope: float = 0.3,
+    min_aspect: float = 2.0,
+    min_span: float = 8.0,
+    tolerance: float = 0.5,
+):
+    """
+    Yatayda kıvrık kağıt için başlangıç eğimi. Ad sütunu bir yöne, tutar sütunu başka yöne eğik olduğunda
+    (ör. +0.15 / -0.05) ad kutusunun eğimini satır boyunca uzatmak tutarı bir satır kaydırır. Burada adın SAĞ
+    ucundan, tutar sütununun kendi eğimiyle ilerlenir ve SOL ucu bu noktaya en yakın olan uzak kutu eşlenir;
+    satır eğimi eşlenen kutuların merkezlerinden ölçülür. Sağ yarıda ya da eşleşmede 3'ten az örnek varsa
+    `base_fn` aynen döner.
+    """
+    boxes = []  # (x_sol, x_sağ, y_sol_orta, y_sağ_orta, x_merkez, y_merkez, yükseklik)
+    for b in blocks:
+        if not b.bbox or len(b.bbox) != 4:
+            continue
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = b.bbox
+        xl, xr = (x0 + x3) / 2.0, (x1 + x2) / 2.0
+        if xr <= xl:
+            continue
+        xs, ys = [x0, x1, x2, x3], [y0, y1, y2, y3]
+        boxes.append(
+            (xl, xr, (y0 + y3) / 2.0, (y1 + y2) / 2.0, (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, _text_height(b))
+        )
+    if not boxes:
+        return base_fn
+    middle = (min(b[0] for b in boxes) + max(b[1] for b in boxes)) / 2.0
+    right = [
+        (b[5], (b[3] - b[2]) / (b[1] - b[0])) for b in boxes if b[0] >= middle and b[1] - b[0] >= min_aspect * b[6]
+    ]
+    if len(right) < 3:
+        return base_fn
+    right_slope = _nearest_median(right, neighbors)
+
+    samples: list[tuple[float, float]] = []
+    for a in boxes:
+        if a[0] >= middle:
+            continue
+        gap_slope = right_slope(a[5])
+        best = None
+        for c in boxes:
+            if c[0] < middle or c[0] < a[1] or c[4] - a[4] < min_span * a[6]:
+                continue
+            miss = abs(a[3] + gap_slope * (c[0] - a[1]) - c[2])
+            if best is None or miss < best[0]:
+                best = (miss, c)
+        if best is None or best[0] > tolerance * a[6]:
+            continue
+        slope = (best[1][5] - a[5]) / (best[1][4] - a[4])
+        if abs(slope) <= max_slope:
+            samples.append(((a[5] + best[1][5]) / 2.0, slope))
+    return _nearest_median(samples, neighbors) if len(samples) >= 3 else base_fn
+
+
+def _nearest_median(points: list[tuple[float, float]], neighbors: int):
+    """(y, eğim) örneklerinden s(y): y'ye en yakın `neighbors` örneğin eğim ortancası."""
+    points = sorted(points)
+
+    def slope_at(y: float) -> float:
+        near = sorted(points, key=lambda t: abs(t[0] - y))[:neighbors]
+        return statistics.median(sl for _, sl in near)
+
+    return slope_at
 
 
 def refine_slope_fn(
     blocks: list[OcrTextBlock],
     base_fn,
     *,
-    iterations: int = 2,
+    iterations: int = 3,
     neighbors: int = 7,
     max_slope: float = 0.3,
     min_span: float = 8.0,
@@ -293,14 +386,37 @@ def refine_slope_fn(
                 samples.append(((left[5] + right[5]) / 2.0, slope))
         if len(samples) < 3:
             break
-        samples.sort()
-
-        def make(points: list[tuple[float, float]]):
-            def slope_at(y: float) -> float:
-                near = sorted(points, key=lambda t: abs(t[0] - y))[:neighbors]
-                return statistics.median(sl for _, sl in near)
-
-            return slope_at
-
-        fn = make(samples)
+        fn = _nearest_median(samples, neighbors)
     return fn
+
+
+# Başlangıç eğimi adayları: kestirim sık satırda yaklaşık bir satır şaşabilir, komşu hizalamalar da denenir.
+_SLOPE_OFFSETS = (0.0, -0.025, 0.025, -0.05, 0.05)
+
+
+def receipt_rows(blocks: list[OcrTextBlock]) -> list[list[RowEntry]]:
+    """
+    Blokları satırlara ayırır. Birkaç başlangıç eğimi denenir ve EN AZ satır veren hizalama seçilir: aynı
+    sütundaki iki kutu aynı satıra giremediğinden, bir satır kaymış hizalama baştaki tutarı ve sondaki etiketi
+    eşsiz bırakır, yani satır sayısı artar. Eşitlikte satır içi sapması küçük olan, sonra ilk aday kazanır.
+    """
+    base = local_slope_fn(blocks)
+    edge = edge_slope_fn(blocks, base)
+    starts = [base] + [lambda y, d=d: edge(y) + d for d in _SLOPE_OFFSETS]
+    best: tuple[int, float, list[list[RowEntry]]] | None = None
+    for start in starts:
+        rows = group_receipt_rows(blocks, refine_slope_fn(blocks, start))
+        spread = _row_spread(rows)
+        if best is None or len(rows) < best[0] or (len(rows) == best[0] and spread < best[1] - 1e-9):
+            best = (len(rows), spread, rows)
+    return best[2]
+
+
+def _row_spread(rows: list[list[RowEntry]]) -> float:
+    """Çok bloklu satırlarda blokların satır ortalamasından sapması (yazı yüksekliğine oran, ortalama)."""
+    misses = []
+    for row in rows:
+        if len(row) > 1:
+            avg_y = sum(e[1] for e in row) / len(row)
+            misses.extend(abs(e[1] - avg_y) / e[3] for e in row)
+    return sum(misses) / len(misses) if misses else 0.0

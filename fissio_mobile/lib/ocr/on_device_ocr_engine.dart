@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
@@ -90,11 +91,35 @@ double Function(double) localSlopeFn(List<RecognizedLine> lines, {double maxSlop
 
 /// Satır grubu girdisi (Python `postprocess.RowEntry`): satır, eğim düzeltmeli y, x_min, yükseklik, x merkezi,
 /// ham y merkezi ve kararlı sıralama için özgün sıra.
-typedef _RowEntry = ({RecognizedLine line, double y, double x, double h, double xc, double yRaw, int i});
+typedef _RowEntry = ({RecognizedLine line, double y, double x, double right, double h, double xc, double yRaw, int i});
+
+/// Python `postprocess._text_height`: 4 köşeli kutuda sol ve sağ kenar yüksekliklerinin ortalaması (eğik ve uzun
+/// kutunun dış çerçevesi yazının iki katı olabilir, satır toleransı satır aralığını aşar); köşe yoksa çerçeve.
+double _textHeight(RecognizedLine l) {
+  final c = l.corners;
+  final double h;
+  if (c != null && c.length == 4) {
+    h = ((c[3].dy - c[0].dy) + (c[2].dy - c[1].dy)) / 2.0;
+  } else if (c != null && c.length > 4) {
+    final ys = [for (final p in c) p.dy]..sort();
+    h = ys.last - ys.first;
+  } else {
+    h = l.rect.height;
+  }
+  return h < 1.0 ? 1.0 : h;
+}
+
+/// Python `postprocess._same_column`: yatayda dar olanın yarısından çok örtüşen, düşeyde ayrı iki kutu alt alta iki
+/// satırdır; birleşemez.
+bool _sameColumn(_RowEntry a, _RowEntry b) {
+  if ((a.yRaw - b.yRaw).abs() <= 0.3 * math.min(a.h, b.h)) return false;
+  final overlap = math.min(a.right, b.right) - math.max(a.x, b.x);
+  return overlap > 0.5 * math.min(a.right - a.x, b.right - b.x);
+}
 
 /// Python `postprocess.group_receipt_rows`'un aynısı: y_adj = y - s(y)·x ile eğim düzeltilir, (y_adj, x_min)
-/// sırasına dizilir ve satırın ortalama y'sine yeterince yakın (eşik = max(8, 0.55 x ort. yükseklik)) parçalar aynı
-/// satıra eklenir.
+/// sırasına dizilir ve satırın ortalama y'sine yeterince yakın (eşik = max(8, 0.55 x ort. yükseklik)) parçalar
+/// son üç satırdan en yakınına eklenir; aynı sütundaki iki kutu aynı satıra giremez.
 List<List<_RowEntry>> _groupRows(List<RecognizedLine> items, double Function(double) slopeAt) {
   final entries = <_RowEntry>[];
   for (var i = 0; i < items.length; i++) {
@@ -118,7 +143,8 @@ List<List<_RowEntry>> _groupRows(List<RecognizedLine> items, double Function(dou
       line: l,
       y: yRaw - slopeAt(yRaw) * xc,
       x: minX,
-      h: (maxY - minY) < 1.0 ? 1.0 : (maxY - minY),
+      right: maxX,
+      h: _textHeight(l),
       xc: xc,
       yRaw: yRaw,
       i: i,
@@ -133,17 +159,21 @@ List<List<_RowEntry>> _groupRows(List<RecognizedLine> items, double Function(dou
 
   final rows = <List<_RowEntry>>[];
   for (final e in entries) {
-    if (rows.isNotEmpty) {
-      final row = rows.last;
-      final avgY = row.fold<double>(0, (s, r) => s + r.y) / row.length;
+    List<_RowEntry>? best;
+    var bestMiss = 0.0;
+    for (final row in rows.skip(math.max(0, rows.length - 3))) {
+      final miss = (e.y - row.fold<double>(0, (s, r) => s + r.y) / row.length).abs();
       final avgH = row.fold<double>(0, (s, r) => s + r.h) / row.length;
-      final threshold = (avgH * 0.55) < 8.0 ? 8.0 : avgH * 0.55;
-      if ((e.y - avgY).abs() <= threshold) {
-        row.add(e);
-        continue;
-      }
+      if (miss > math.max(8.0, avgH * 0.55) || (best != null && miss >= bestMiss)) continue;
+      if (row.any((r) => _sameColumn(r, e))) continue;
+      best = row;
+      bestMiss = miss;
     }
-    rows.add([e]);
+    if (best == null) {
+      rows.add([e]);
+    } else {
+      best.add(e);
+    }
   }
   return rows;
 }
@@ -154,6 +184,115 @@ double _median(List<double> v) {
   return n.isOdd ? s[n ~/ 2] : (s[n ~/ 2 - 1] + s[n ~/ 2]) / 2.0;
 }
 
+/// Python `postprocess._nearest_median`: y'ye en yakın [neighbors] örneğin eğim ortancası.
+double Function(double) _nearestMedian(List<({double y, double slope})> samples, int neighbors) {
+  final pts = [...samples]..sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.slope.compareTo(b.slope));
+  return (double y) {
+    final order = List<int>.generate(pts.length, (i) => i)
+      ..sort((i, j) {
+        final c = (pts[i].y - y).abs().compareTo((pts[j].y - y).abs());
+        return c != 0 ? c : i.compareTo(j);
+      });
+    return _median([for (final i in order.take(neighbors)) pts[i].slope]);
+  };
+}
+
+/// Python `postprocess.edge_slope_fn`'in aynısı: yatayda kıvrık kağıtta ad ve tutar sütunları farklı yöne eğiktir.
+/// Adın SAĞ ucundan tutar sütununun kendi eğimiyle ilerlenir, SOL ucu o noktaya en yakın uzak kutu eşlenir; eğim
+/// eşlenen merkezlerden ölçülür. Sağ yarıda ya da eşleşmede 3'ten az örnek varsa [base] aynen döner.
+double Function(double) edgeSlopeFn(
+  List<RecognizedLine> items,
+  double Function(double) base, {
+  int neighbors = 7,
+  double maxSlope = 0.3,
+  double minAspect = 2.0,
+  double minSpan = 8.0,
+  double tolerance = 0.5,
+}) {
+  final boxes = <({double xl, double xr, double yl, double yr, double xc, double yc, double h})>[];
+  for (final l in items) {
+    final c = l.corners;
+    if (c == null || c.length != 4) continue;
+    final xl = (c[0].dx + c[3].dx) / 2.0, xr = (c[1].dx + c[2].dx) / 2.0;
+    if (xr <= xl) continue;
+    final xs = [for (final p in c) p.dx]..sort(), ys = [for (final p in c) p.dy]..sort();
+    boxes.add((
+      xl: xl,
+      xr: xr,
+      yl: (c[0].dy + c[3].dy) / 2.0,
+      yr: (c[1].dy + c[2].dy) / 2.0,
+      xc: (xs.first + xs.last) / 2.0,
+      yc: (ys.first + ys.last) / 2.0,
+      h: _textHeight(l),
+    ));
+  }
+  if (boxes.isEmpty) return base;
+  final middle = (boxes.map((b) => b.xl).reduce(math.min) + boxes.map((b) => b.xr).reduce(math.max)) / 2.0;
+  final right = [
+    for (final b in boxes)
+      if (b.xl >= middle && b.xr - b.xl >= minAspect * b.h) (y: b.yc, slope: (b.yr - b.yl) / (b.xr - b.xl)),
+  ];
+  if (right.length < 3) return base;
+  final rightSlope = _nearestMedian(right, neighbors);
+
+  final samples = <({double y, double slope})>[];
+  for (final a in boxes) {
+    if (a.xl >= middle) continue;
+    final gapSlope = rightSlope(a.yc);
+    double? bestMiss;
+    var bestX = 0.0, bestY = 0.0;
+    for (final c in boxes) {
+      if (c.xl < middle || c.xl < a.xr || c.xc - a.xc < minSpan * a.h) continue;
+      final miss = (a.yr + gapSlope * (c.xl - a.xr) - c.yl).abs();
+      if (bestMiss == null || miss < bestMiss) {
+        bestMiss = miss;
+        bestX = c.xc;
+        bestY = c.yc;
+      }
+    }
+    if (bestMiss == null || bestMiss > tolerance * a.h) continue;
+    final slope = (bestY - a.yc) / (bestX - a.xc);
+    if (slope.abs() <= maxSlope) samples.add((y: (a.yc + bestY) / 2.0, slope: slope));
+  }
+  return samples.length >= 3 ? _nearestMedian(samples, neighbors) : base;
+}
+
+/// Python `postprocess._SLOPE_OFFSETS`.
+const _slopeOffsets = [0.0, -0.025, 0.025, -0.05, 0.05];
+
+/// Python `postprocess.receipt_rows`'un aynısı: birkaç başlangıç eğimi denenir, EN AZ satır veren hizalama seçilir
+/// (bir satır kaymış hizalama baştaki tutarı ve sondaki etiketi eşsiz bırakır). Eşitlikte satır içi sapması küçük
+/// olan, sonra ilk aday kazanır.
+List<List<_RowEntry>> _receiptRows(List<RecognizedLine> items) {
+  final base = localSlopeFn(items);
+  final edge = edgeSlopeFn(items, base);
+  List<List<_RowEntry>>? best;
+  var bestSpread = 0.0;
+  for (final start in [base, for (final d in _slopeOffsets) (double y) => edge(y) + d]) {
+    final rows = _groupRows(items, refineSlopeFn(items, start));
+    final spread = _rowSpread(rows);
+    if (best == null || rows.length < best.length || (rows.length == best.length && spread < bestSpread - 1e-9)) {
+      best = rows;
+      bestSpread = spread;
+    }
+  }
+  return best!;
+}
+
+/// Python `postprocess._row_spread`: çok parçalı satırlarda satır ortalamasından sapma (yazı yüksekliğine oran).
+double _rowSpread(List<List<_RowEntry>> rows) {
+  var sum = 0.0, n = 0;
+  for (final row in rows) {
+    if (row.length < 2) continue;
+    final avgY = row.fold<double>(0, (s, r) => s + r.y) / row.length;
+    for (final e in row) {
+      sum += (e.y - avgY).abs() / e.h;
+      n++;
+    }
+  }
+  return n == 0 ? 0.0 : sum / n;
+}
+
 /// Python `postprocess.refine_slope_fn`'in aynısı: eğimi satır ÇİFTLERİNDEN (en sol ad - en sağ tutar, aralarında
 /// >= [minSpan] x yükseklik) yeniden kestirir; konuma göre en yakın [neighbors] ölçümün ortancası. Kıvrık fişte tek
 /// kutunun üst kenar eğimi gerçek satır eğimini hafife alır ve sağ sütun bir satır kayar. >= 3 geniş satır yoksa
@@ -161,7 +300,7 @@ double _median(List<double> v) {
 double Function(double) refineSlopeFn(
   List<RecognizedLine> items,
   double Function(double) base, {
-  int iterations = 2,
+  int iterations = 3,
   int neighbors = 7,
   double maxSlope = 0.3,
   double minSpan = 8.0,
@@ -184,29 +323,19 @@ double Function(double) refineSlopeFn(
       if (slope.abs() <= maxSlope) samples.add((y: (left.yRaw + right.yRaw) / 2.0, slope: slope));
     }
     if (samples.length < 3) break;
-    samples.sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.slope.compareTo(b.slope));
-    final pts = samples;
-    fn = (double y) {
-      final order = List<int>.generate(pts.length, (i) => i)
-        ..sort((i, j) {
-          final c = (pts[i].y - y).abs().compareTo((pts[j].y - y).abs());
-          return c != 0 ? c : i.compareTo(j);
-        });
-      return _median([for (final i in order.take(neighbors)) pts[i].slope]);
-    };
+    fn = _nearestMedian(samples, neighbors);
   }
   return fn;
 }
 
 /// ML Kit satırlarını fiş satırlarına dizer: aynı hizadaki parçalar (kalem adı solda, tutar sağda) tek satırda
 /// soldan sağa birleşir. Sunucudaki `PaddleOcrEngine._reconstruct_receipt_lines`'in aynısıdır (ortak vektörler
-/// `testdata/rows.json`): satır merkezi yerel eğimle düzeltilir (y_adj = y - s(y)·x; eğim önce kutu kenarlarından,
-/// sonra satır çiftlerinden kestirilir), satır toleransı satırın ortalama yüksekliğine göre belirlenir (en az 8 px).
+/// `testdata/rows.json`): satır merkezi yerel eğimle düzeltilir (y_adj = y - s(y)·x; birkaç başlangıç eğimi denenir,
+/// en az satır veren seçilir), satır toleransı satırın ortalama yüksekliğine göre belirlenir (en az 8 px).
 List<String> reconstructRows(List<RecognizedLine> lines) {
   final items = lines.where((l) => l.text.trim().isNotEmpty).toList();
   if (items.isEmpty) return [];
-  final slopeAt = refineSlopeFn(items, localSlopeFn(items));
-  final rows = _groupRows(items, slopeAt);
+  final rows = _receiptRows(items);
   return [
     for (final row in rows)
       (row..sort((a, b) {

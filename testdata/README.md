@@ -7,7 +7,7 @@ düzenleyin, üç test paketi de okur.
 | Dosya | Mantık | Okuyanlar |
 |---|---|---|
 | `glyphs.json` | `fixTurkishGlyphs` (`$`→Ş) | Go `accuracy_test.go`, Python `tests/test_preprocess.py`, Dart `test/receipt_parser_test.dart` |
-| `rows.json` | satır birleştirme (blok → satır; eğim kutu kenarlarından, sonra satır çiftlerinden kestirilir — `curved_paper_slope_grows_down_the_page` kıvrık kâğıt vektörü eski algoritmada başarısızdır) | Python `tests/test_preprocess.py`, Dart `test/on_device_rows_test.dart` |
+| `rows.json` | satır birleştirme (blok → satır; eğim kutu kenarlarından, sonra satır çiftlerinden kestirilir — `curved_paper_slope_grows_down_the_page` kıvrık kâğıt, `dense_rows_curled_sideways_names_and_amounts_tilt_apart` ad ve tutar sütunları farklı yöne eğik sık satır vektörüdür; en az satır veren hizalama seçilir) | Python `tests/test_preprocess.py`, Dart `test/on_device_rows_test.dart` |
 | `merge.json` | `mergePageTexts` (sayfa dikişi) | Go `merge_golden_test.go`, Dart `test/merge_pages_test.dart` |
 | `recurring_due.json` | tekrarlayan gider vadesi + gecikmiş | Go `recurring_due_golden_test.go`, Dart `test/recurring_logic_test.dart` |
 | `recurring_series.json` | tekrarlayan seri penceresi/bitişi/gecikmiş | Go `recurring_series_golden_test.go`, Dart `test/recurring_series_golden_test.dart` |

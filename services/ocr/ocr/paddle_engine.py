@@ -23,9 +23,7 @@ from .config import OcrConfig
 from .postprocess import (
     dedupe_blocks,
     fix_turkish_glyphs,
-    group_receipt_rows,
-    local_slope_fn,
-    refine_slope_fn,
+    receipt_rows,
 )
 from .preprocess import preprocess_receipt, upscale_if_small
 
@@ -98,6 +96,9 @@ class PaddleOcrEngine(OcrEngine):
             "cpu_threads": self._config.cpu_threads,
             "det_limit_side_len": self._config.det_limit_side_len,
             "det_limit_type": self._config.det_limit_type,
+            # Kutu skoru gerçek poligondan: "fast" dikdörtgenden hesaplar, kıvrık ve sık satırda komşu boşluğu
+            # da sayıp satırı eşiğin altına düşürür (ürün adları hiç algılanmaz).
+            "det_db_score_mode": "slow",
             "rec_batch_num": self._config.rec_batch_num,
             "drop_score": self._config.drop_score,
             "show_log": False,
@@ -343,16 +344,13 @@ class PaddleOcrEngine(OcrEngine):
         if not blocks:
             return "", []
 
-        # Eğik/kıvrık fişlerde sol etiket ile sağ tutar farklı Y'de görünür; satır merkezini yerel eğimle
-        # düzelt (y_adj = y - s(y) * x). Eğim önce kutu kenarlarından, sonra satır çiftlerinden kestirilir.
-        slope_at = refine_slope_fn(blocks, local_slope_fn(blocks))
-
         # If none of the blocks have bounding boxes, preserve original order
         if all(b.bbox is None for b in blocks):
             raw_text = "\n".join(b.text for b in blocks)
             return raw_text, list(blocks)
 
-        rows = group_receipt_rows(blocks, slope_at)
+        # Eğik/kıvrık fişlerde sol etiket ile sağ tutar farklı Y'de görünür; satırlar eğim düzeltilerek kurulur.
+        rows = receipt_rows(blocks)
 
         ordered_blocks: list[OcrTextBlock] = []
         text_lines: list[str] = []
