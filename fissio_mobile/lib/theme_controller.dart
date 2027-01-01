@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'ocr/ocr_engine.dart' show effectiveOcrEngine, kDefaultOcrEngine;
 import 'services/launcher_icon.dart';
 import 'theme.dart';
 
@@ -234,7 +235,7 @@ class ThemeController extends ChangeNotifier {
   }
 
   /// Sunucu OCR motoru (`OcrEngineFactory` anahtarı); tarama ekranı bunu kullanır.
-  String ocrEngine = 'paddleocr';
+  String ocrEngine = kDefaultOcrEngine;
 
   /// Fiş detayının altında "İşleyen Motor: …" satırı gösterilsin mi (varsayılan açık).
   bool showOcrEngine = true;
@@ -314,8 +315,8 @@ class ThemeController extends ChangeNotifier {
       );
       final o = r[5];
       ocrMode = OcrMode.values.firstWhere((e) => e.name == o, orElse: () => OcrMode.auto);
-      final e = r[6];
-      if (e != null && e.isNotEmpty) ocrEngine = e;
+      // Model gelene dek gizli motor (`custom`) varsayılan sayılır; depodaki değere dokunulmaz.
+      ocrEngine = effectiveOcrEngine(r[6]);
       // Yalnızca açıkça 'false' yazılmışsa kapalı; yoksa/bozuksa varsayılan (açık).
       showOcrEngine = r[7] != 'false';
       final wt = r[8];

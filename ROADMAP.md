@@ -33,8 +33,8 @@ flowchart LR
 - Strategy + Factory Registry deseni üç katmanda aynı biçimde uygulanır: OCR servisi (`services/ocr/ocr/`), Expense servisi (`internal/scan`, `ocr_engine.go`), mobil uygulama (`lib/ocr/ocr_engine.dart`).
 - Sunucu motoru seçimi: istek parametresi `?engine=`, `X-OCR-Engine` başlığı veya `OCR_ENGINE` ortam değişkeni (varsayılan `paddleocr`). Değerler: `paddleocr`, `custom`.
 - Ortak yanıt biçimi: `raw_text`, `blocks`, `confidence`, `engine`, `model_version`, `elapsed_ms`.
-- `custom` motoru şu an yer tutucudur (stub). Model hazır olunca yalnızca `custom_engine.py` içindeki model yükleme ve çıkarım kısmı değişir; o zamana dek seçenek gizlenecek (Bakım B3).
-- Tercihler ekranında "Fiş okuma" modu (Otomatik / Sunucu / Cihaz) ve "Sunucu OCR motoru" seçilir; seçimler cihazda saklanır.
+- `custom` motoru şu an yer tutucudur (stub). Model hazır olunca yalnızca `custom_engine.py` içindeki model yükleme ve çıkarım kısmı değişir; o zamana dek seçenek uygulamada gizlidir ve expense `custom` isteğini `paddleocr` ile işler (Bakım B3). Geri almak için: `ocr_engine.go` içindeki `engineRedirects` ve `ocr_engine.dart` içindeki `kHiddenOcrEngines`.
+- Tercihler ekranında "Fiş okuma" modu (Otomatik / Sunucu / Cihaz) seçilir; "Sunucu OCR motoru" seçici yalnızca birden çok kullanılabilir motor varsa görünür. Seçimler cihazda saklanır.
 
 **Mimari kararlar**
 - Monorepo yapısı: `/fissio_mobile` (Flutter), `/services/auth`, `/services/expense`, `/services/ocr`, `docker-compose.yml` (+ `docker-compose.prod.yml`, `Caddyfile`).
@@ -118,7 +118,7 @@ Karar (2026-12-31): 9 etiketli fiş değerlendirmeye yeter, model eğitmeye yetm
   - Devam: toplam ve kalem tabandan kötü değil, en az biri ya da Türkçe harf doğruluğu daha iyi, süre p95 < 3 sn
   - Dur: değilse 5b askıya alınır; eğitim verisi toplamak ayrı bir karar olur
 - [ ] Sonucu belgele (doğruluk, süre, model sürümü). "Devam" çıkarsa PaddleOCR 2.x'ten 3.x'e geçiş ve motorun kimliği (`paddleocr` yerine mi, `custom` olarak mı) ayrı kararlaştırılır
-- "Custom OCR" seçeneğinin gizlenmesi: Bakım B3
+- "Custom OCR" seçeneği gizli (Bakım B3); motor `custom` olarak gelirse yeniden açılır
 - [x] Tercihler ekranında sunucu OCR motoru seçici, seçim cihazda kalıcı (`pref_ocr_engine`)
 - [x] Seçilen motoru OCR isteğiyle (`engine` parametresi) gönder (yanıttaki `engine`/`model_version` OCR `metadata` ile istemciye iletilir, fişe kaydedilmez)
 
@@ -197,7 +197,7 @@ SRS ilk tasarımı anlatır. Ürün aşağıdaki kurallardan bilinçli olarak ay
 - [x] Fiş fotoğrafları yalnızca fişe bağlı ve hesaba özel saklanır: OCR servisi saklamaz (geçici dosya: Bakım B4), fiş silinince fotoğrafları da silinir, başka kullanıcı erişemez, cihazdaki geçici dosya silinmiştir (galeri orijinaline dokunulmaz).
 - [x] Uzun fişler için birden fazla fotoğraf (uygulama içi kamerada peş peşe çekim veya galeriden çoklu seçim) tek fiş olarak taranır; fotoğraflar fiş detayında görüntülenir.
 - [ ] OCR süresi ölçülür ve hedef değerin altındadır (sunucu tarafı).
-- [x] Tercihler'den OCR modu (Otomatik/Sunucu/Cihaz) ve sunucu motoru (PaddleOCR/Özel OCR) seçilebilir, seçilen motor OCR isteğinde kullanılır. (Özel motor hâlâ stub; seçenek gizlenecek, Bakım B3)
+- [x] Tercihler'den OCR modu (Otomatik/Sunucu/Cihaz) ve sunucu motoru (PaddleOCR/Özel OCR) seçilebilir, seçilen motor OCR isteğinde kullanılır. (Özel motor hâlâ stub; tek motor kaldığı için motor seçici gizli, Bakım B3)
 - [x] Haftalık ve aylık özetler doğru toplamları gösterir (`stats_test.dart`, `reports/summary` testleri).
 - [x] Bölüm 8'deki hata senaryoları çalışır (kamera izni reddi, okunamayan fiş, ağ hatası/çevrimdışı, oturum süresi dolması).
 
@@ -213,7 +213,7 @@ Fırsat oldukça: E2E akışı, kaydırarak silme, temiz makinede kurulum deneme
 ### Bakım
 - [ ] **B1. Bağımlılıklar:** Go ≥ 1.26, `golang.org/x/net` ≥ 0.62.0, desteklenen bir Alpine sürümü. Kabul: CI'da `govulncheck` temiz, testler yeşil, `CLAUDE.md`'deki eski sürüm sabitleme kuralı güncel
 - [ ] **B2. Dağıtım dosyaları:** üretimde kullanılan, sır içermeyen dosyaları `deploy/` altına al. Kabul: tek geçerli dağıtım tarifi kalır (`docker-compose.prod.yml` ve README "Yayına alma" buna göre güncellenir), imajlar git sürümüyle etiketlenir
-- [ ] **B3. Custom OCR seçeneği:** çalışan bir model gelene dek gizle; kayıtlı `custom` tercihi `paddleocr` sayılsın
+- [x] **B3. Custom OCR seçeneği:** çalışan bir model gelene dek gizle; kayıtlı `custom` tercihi `paddleocr` sayılsın
 - [ ] **B4. OCR geçici dosyası ve loglar:** hem geliştirme hem `deploy/` compose'unda OCR için boyut sınırlı `/tmp` `tmpfs` (1 MB'ı aşan yüklemeler geçici dosyaya taşar) ve tüm servislere log boyutu/dosya sınırı. Kabul: 1 MB üstü görselle test; `app.py`'deki "diske yazılmaz" açıklamaları gerçeğe uygun
 - [ ] **B5. Dış yedek ve gizlilik metni:** haftalık, otomatik, şifreli dış yedek; son 4 kopya tutulur. Kabul: dış kopyadan bir geri yükleme başarılı; gizlilik metni sunucudaki ve dıştaki yedeklerin saklama süresini yazar
 
