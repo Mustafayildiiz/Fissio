@@ -6,6 +6,7 @@ psq() { dc exec -T db psql -U fissio -v ON_ERROR_STOP=1 -qAt "$@"; }
 say="select 'kullanıcı='||(select count(*) from auth.users)||' harcama='||(select count(*) from expense.expenses)"
 
 /opt/fissio/yedekle.sh
+# shellcheck disable=SC2012
 son=$(ls -1 /opt/yedekler/fissio/*-db.sql.gz | sort | tail -n 1)
 psq -d postgres -c 'drop database if exists geri_deneme' -c 'create database geri_deneme' </dev/null
 trap 'psq -d postgres -c "drop database if exists geri_deneme" </dev/null' EXIT

@@ -1,3 +1,5 @@
+# Üretim yığını. Sunucuya deploy/kur.sh kurar; ayrıntı: docs/deployment.md
+# SURUM: imajların git sürümü (deploy/derle.sh etiketler, kur.sh .env dosyasına yazar).
 name: fissio
 
 x-ortak: &ortak
@@ -8,7 +10,7 @@ x-ortak: &ortak
 services:
   app:
     <<: *ortak
-    image: fissio-app:latest
+    image: fissio-app:${SURUM:?}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
       interval: 10s
@@ -22,7 +24,7 @@ services:
 
   auth:
     <<: *ortak
-    image: fissio-srv-auth:latest
+    image: fissio-srv-auth:${SURUM:?}
     environment:
       APP_ENV: production
       GIN_MODE: release
@@ -51,7 +53,7 @@ services:
 
   expense:
     <<: *ortak
-    image: fissio-srv-expense:latest
+    image: fissio-srv-expense:${SURUM:?}
     environment:
       APP_ENV: production
       GIN_MODE: release
@@ -79,7 +81,7 @@ services:
 
   ocr:
     <<: *ortak
-    image: fissio-srv-ocr:latest
+    image: fissio-srv-ocr:${SURUM:?}
     mem_limit: 4g
     cpus: 3
     pids_limit: 256
@@ -92,7 +94,7 @@ services:
 
   db:
     <<: *ortak
-    image: fissio-srv-db:latest
+    image: fissio-srv-db:${SURUM:?}
     environment:
       POSTGRES_USER: fissio
       POSTGRES_DB: fissio

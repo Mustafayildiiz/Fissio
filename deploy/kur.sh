@@ -6,7 +6,8 @@
 # Paket klasörü:
 #   uygulama.conf   APP, RASTGELE, SORULACAK, DB_TURU, DOSYA_YOLU
 #   compose.yml     uygulamanın yığını
-#   env.sabit       gizli olmayan ayarlar (KEY=DEGER)
+#   env.sabit       gizli olmayan ayarlar (KEY=DEGER; isteğe bağlı, yoksa .env'deki değerler kalır)
+#   surum           imajların git sürümü (derle.sh yazar)
 #   imajlar.tar.gz  PC'de derlenen imajlar (isteğe bağlı)
 #   yedekle.sh      yedek betiği
 set -euo pipefail
@@ -30,8 +31,13 @@ APP='' RASTGELE='' SORULACAK='' DB_TURU=yok DOSYA_YOLU=''
 [[ $APP =~ ^[a-z][a-z0-9-]{1,30}$ ]] || hata "uygulama.conf içindeki APP geçersiz: '$APP'"
 [ "$APP" != serverhelm ] || hata "serverhelm adı ayrılmış"
 
+surum=''
+[ ! -f "$kaynak/surum" ] || surum=$(tr -d '[:space:]' <"$kaynak/surum")
+[[ $surum =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || hata "Pakette geçerli bir 'surum' dosyası yok (deploy/derle.sh ile hazırla)"
+
 hedef=/opt/$APP
 env=$hedef/.env
+gecmis=$hedef/surumler.log # sağlıklı açılan sürümler; geri almada buradan seçilir
 dc() { docker compose -p "$APP" --env-file "$env" -f "$hedef/compose.yml" "$@"; }
 
 # Güncellemeden önce yedek al. Yedek alınamazsa hiçbir şeyi değiştirme.
@@ -78,25 +84,29 @@ for anahtar in $SORULACAK; do
   yaz "$anahtar" "$deger"
 done
 
-cp "$kaynak/compose.yml" "$hedef/compose.yml"
-dc config --quiet || hata "compose.yml veya .env hatalı"
-
 if [ -f "$kaynak/imajlar.tar.gz" ]; then
   echo "İmajlar yükleniyor..."
-  for ad in app srv-auth srv-expense srv-ocr srv-db; do # geri alma için
-    if docker image inspect "$APP-$ad:latest" >/dev/null 2>&1; then
-      docker tag "$APP-$ad:latest" "$APP-$ad:onceki"
-    fi
-  done
   docker load -i "$kaynak/imajlar.tar.gz"
 fi
+for ad in app srv-auth srv-expense srv-ocr srv-db; do
+  docker image inspect "fissio-$ad:$surum" >/dev/null 2>&1 || hata "İmaj yok: fissio-$ad:$surum"
+done
+
+# Sürüm etiketinden önce kurulmuş yığın: geri dönülecek etiket "latest".
+if [ -f "$hedef/compose.yml" ] && ! var_mi SURUM; then echo "$(date +%F) latest" >>"$gecmis"; fi
+
+# İkisi birlikte değişmeli: compose.yml SURUM olmadan okunamaz, yedek de alınamaz.
+yaz SURUM "$surum"
+cp "$kaynak/compose.yml" "$hedef/compose.yml"
+dc config --quiet || hata "compose.yml veya .env hatalı"
 
 echo "Servisler başlatılıyor..."
 if ! dc up -d --wait --wait-timeout 240; then
   dc ps -a
   dc logs --tail 40
-  hata "Servisler sağlıklı duruma gelmedi (yukarıdaki kayıtlara bak)"
+  hata "Servisler sağlıklı duruma gelmedi (yukarıdaki kayıtlara bak). Geri alma: docs/deployment.md, sürümler: $gecmis"
 fi
+echo "$(date +%F) $surum" >>"$gecmis"
 
 if [ "$DB_TURU$DOSYA_YOLU" != yok ]; then
   ilk=hayir
@@ -113,7 +123,7 @@ if [ "$DB_TURU$DOSYA_YOLU" != yok ]; then
 fi
 
 # Yanlış token ile de konteynerler "çalışıyor" görünür; tünelin bağlandığını ayrıca denetle.
-if dc config --services | grep -qx tunnel; then
+if dc config --services | grep -x tunnel >/dev/null; then
   bagli=hayir
   for _ in $(seq 1 30); do
     if dc logs tunnel 2>&1 | grep -c "Registered tunnel connection" >/dev/null; then
@@ -129,4 +139,4 @@ if dc config --services | grep -qx tunnel; then
 fi
 
 dc ps
-echo "✓ $APP kuruldu: $hedef"
+echo "✓ $APP $surum kuruldu: $hedef"
