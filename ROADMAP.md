@@ -37,7 +37,7 @@ flowchart LR
 - Tercihler ekranında "Fiş okuma" modu (Otomatik / Sunucu / Cihaz) seçilir; "Sunucu OCR motoru" seçici yalnızca birden çok kullanılabilir motor varsa görünür. Seçimler cihazda saklanır.
 
 **Mimari kararlar**
-- Monorepo yapısı: `/fissio_mobile` (Flutter), `/services/auth`, `/services/expense`, `/services/ocr`, `docker-compose.yml` (+ `docker-compose.prod.yml`, `Caddyfile`).
+- Monorepo yapısı: `/fissio_mobile` (Flutter), `/services/auth`, `/services/expense`, `/services/ocr`, `docker-compose.yml` (geliştirme), `/deploy` (üretim; bkz. `docs/deployment.md`).
 - DB ve OCR portu dışarı açılmaz, yalnızca Docker iç ağından erişilir (NFR-3). Tek `docker-compose up` ile tüm backend ayağa kalkar (NFR-4).
 - Auth ve Expense servisleri JWT'yi (isteğe bağlı EdDSA) kendi içinde doğrular; oturumun canlılığı auth'un **internal API**'si ile sorgulanır, hesap silme expense'in internal API'sini çağırır. Servisler birbirinin şemasına SQL çalıştırmaz.
 - Veri modeli: `auth.users/sessions/refresh_tokens/email_otps`; `expense.profiles` → `expenses` (`profile_id`, `client_uid`), `categories`, `category_rules`, `budgets`, `receipt_images`. Fiş fotoğrafları fişe bağlı ve hesaba özel saklanır (fiş silinince silinir); OCR servisi görsel saklamaz.
@@ -149,7 +149,7 @@ Karar (2026-12-31): 9 etiketli fiş değerlendirmeye yeter, model eğitmeye yetm
 - [x] OCR/ayrıştırma kalitesi (9 yeni gerçek fiş): satır çiftlerinden eğim kestirimi (kıvrık kağıt), iptal/iade satırları, tutara yapışık TL, tarihe yapışık saat, KDV+toplam yer değişimi, KDV'siz e-fatura mutabakatı, başlığı kırpık fişte işletme uydurmama
 - [x] JSON/CSV içe/dışa aktarım (Veri Yönetimi)
 - [x] Marka paleti, tema ve uygulama ikonu seçimi; ilk kullanım tanıtım rehberi; destek/hakkında/gizlilik sayfaları
-- [x] Üretim sertleştirmesi: DB rolleri, EdDSA JWT, zayıf sır kontrolü, Caddy ile TLS ve tek origin, hız/eşzamanlılık sınırları
+- [x] Üretim sertleştirmesi: DB rolleri, EdDSA JWT, zayıf sır kontrolü, Caddy ile tek origin (TLS Cloudflare'de), hız/eşzamanlılık sınırları
 - [x] Mimari sözleşme testleri: OpenAPI rota testleri, hata kodu sözleşmesi (`contract_test.go`), Go/Dart/Python altın vektörleri
 
 ## 4. Riskler

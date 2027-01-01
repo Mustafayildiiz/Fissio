@@ -98,4 +98,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config -q
-      - run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
+      # Üretim tarifi boş değişkeni reddeder: örnek dosyadaki her anahtara sahte değer verilir. Böylece örnekte eksik
+      # kalan bir zorunlu değişken de burada yakalanır.
+      - run: |
+          sed 's/=$/=deneme/' deploy/.env.example > "$RUNNER_TEMP/deploy.env"
+          docker compose --env-file "$RUNNER_TEMP/deploy.env" -f deploy/compose.yml config -q

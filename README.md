@@ -116,16 +116,18 @@ flutter run --dart-define=API_HOST=192.168.x.x   # gerçek cihaz
 
 ## Yayına alma
 
+Üretim tarifi [`deploy/`](deploy) klasöründedir: Docker Compose, Caddy ve Cloudflare Tunnel.
+
 ```bash
-# .env: APP_ENV=production, güçlü sırlar, FISSIO_DOMAIN=api.ornek.com
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-cd fissio_mobile && flutter build apk --release --dart-define=API_BASE=https://api.ornek.com
+bash deploy/derle.sh        # imajları depodan derler, git sürümüyle etiketler, deploy/paket/ hazırlar
+# paketi sunucuya kopyalayın, sonra sunucuda:
+sudo bash kur.sh            # kurar ya da günceller; önce yedek alır
 ```
 
-- Caddy otomatik TLS ile tek adres sunar (`/auth/*` → auth, gerisi → expense); servis portları dışarı kapanır.
-- `APP_ENV=production` iken servisler zayıf ya da varsayılan sırlarla başlamaz.
-- Önerilen: servis başına veritabanı rolü ([`db/10-roles.sh`](db/10-roles.sh), mevcut veritabanı için [`db/migrate-roles.sql`](db/migrate-roles.sql)) ve Ed25519 JWT anahtarı (`docker compose run --rm auth /app genkey`).
-- Release derlemesi düz HTTP'ye bağlanamaz. İmzalama için örnek: [`key.properties.example`](fissio_mobile/android/key.properties.example).
+- Tek adres sunulur (`/auth/*` → auth, gerisi → expense); sunucuda dışarı port açılmaz, TLS Cloudflare'de biter.
+- Parolalar ve imza anahtarları kurulumda üretilir; `APP_ENV=production` iken servisler zayıf sırlarla başlamaz.
+- Kurulum, geri alma ve yedek adımları: [docs/deployment.md](docs/deployment.md).
+- Mobil: `flutter build apk --release --dart-define=API_BASE=https://api.ornek.com`. Release derlemesi düz HTTP'ye bağlanamaz. İmzalama için örnek: [`key.properties.example`](fissio_mobile/android/key.properties.example).
 
 ## Testler
 
@@ -153,6 +155,7 @@ Aynı testler her push ve PR'da [GitHub Actions](.github/workflows/ci.yml) üzer
 |---|---|
 | [docs/openapi.yaml](docs/openapi.yaml) | API sözleşmesi; rotalar testlerle doğrulanır |
 | [ROADMAP.md](ROADMAP.md) | Fazlar, riskler, kabul kriterleri, açık işler |
+| [docs/deployment.md](docs/deployment.md) | Yayına alma, geri alma ve yedek |
 | [docs/cloudflare-email-worker.md](docs/cloudflare-email-worker.md) | E-posta aktarımının kurulumu ve teşhisi |
 | [testdata/README.md](testdata/README.md) | Ortak test örnekleri |
 | [CLAUDE.md](CLAUDE.md) | Ayrıntılı geliştirici notları |

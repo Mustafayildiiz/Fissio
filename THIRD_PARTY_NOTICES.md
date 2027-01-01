@@ -47,4 +47,4 @@ Fissio'nun kendi kodu [LICENSE](LICENSE) dosyasındaki koşullara tabidir. Aşa�
 
 ## Altyapı (imaj olarak kullanılır, depoda dağıtılmaz)
 
-PostgreSQL, Caddy ve resmî Go / Python Docker imajları kendi lisanslarıyla kullanılır.
+PostgreSQL, Caddy, cloudflared ve resmî Go / Python Docker imajları kendi lisanslarıyla kullanılır.
