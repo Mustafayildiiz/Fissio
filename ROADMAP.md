@@ -3,7 +3,7 @@
 > Son güncelleme: 2026-12-31 (plan denetimi kararları; iş sırası Bölüm 7'de). Faz 0-9 çekirdek ürün, Faz 10 sonradan eklenen hesap/senkron/kişisel finans katmanı, Faz 15 çok kanallı dijital fiş ve e-posta aktarımı, Bölüm 7 ise gelecek fazlardır. Ayrıntılı uygulama notları için `CLAUDE.md`, API sözleşmesi için `docs/openapi.yaml`.
 
 ## 1. Proje Özeti
-Kullanıcı fişi **uygulama içi kamerayla** (canlı önizleme, hizalama kılavuzu, flaş ve dokunarak odak) veya galeriden çeker; uzun fişler için 6 sayfaya kadar çekim yapılır. Görsel, cihazdaki ML Kit ile (**cihaz içi OCR**) ya da ayrı bir **OCR servisine** (Python/FastAPI, PaddleOCR) işlenir. Sunucu servisi görseli saklamaz; büyük yüklemeler istek süresince geçici dosyaya taşabilir (bkz. Bakım B4). Hibrit yönlendirme: bulut eşitleme kapalıysa fotoğraf hiç cihazdan çıkmaz; açıkken çevrimiçiyse sunucu OCR'ı, çevrimdışıyken cihaz OCR'ı kullanılır. Çıkan ham metin **Go** backend'inde ayrıştırılır (tutar, tarih, işletme, kalemler, kategori), kullanıcı sonucu onaylar veya düzenler, kayıt **PostgreSQL**'e (çevrimdışıysa önce cihazdaki kuyruğa) yazılır. Ana ekranda haftalık/aylık özet, kategori dağılımı, aylık bütçeler ve tekrarlayan giderler gösterilir.
+Kullanıcı fişi **uygulama içi kamerayla** (canlı önizleme, hizalama kılavuzu, flaş ve dokunarak odak) veya galeriden çeker; uzun fişler için 6 sayfaya kadar çekim yapılır. Görsel, cihazdaki ML Kit ile (**cihaz içi OCR**) ya da ayrı bir **OCR servisine** (Python/FastAPI, PaddleOCR) işlenir. Sunucu servisi görseli saklamaz; 1 MB'ı aşan yüklemeler okunurken bellekteki geçici alana (`tmpfs`) taşar. Hibrit yönlendirme: bulut eşitleme kapalıysa fotoğraf hiç cihazdan çıkmaz; açıkken çevrimiçiyse sunucu OCR'ı, çevrimdışıyken cihaz OCR'ı kullanılır. Çıkan ham metin **Go** backend'inde ayrıştırılır (tutar, tarih, işletme, kalemler, kategori), kullanıcı sonucu onaylar veya düzenler, kayıt **PostgreSQL**'e (çevrimdışıysa önce cihazdaki kuyruğa) yazılır. Ana ekranda haftalık/aylık özet, kategori dağılımı, aylık bütçeler ve tekrarlayan giderler gösterilir.
 
 ```mermaid
 flowchart LR
@@ -108,7 +108,7 @@ Fazlar sonradan netleşen ihtiyaçlara göre genişlemiştir; Faz 10 ilk plana d
   - [ ] Yeni örnekleri mevcut 9 fişten ayrı bir sette tut: sentetik fişin 20 yeniden sıkıştırılmış kopyası (önce hatanın görüldüğü doğrulanır) ve gerçekten 180° dönük bir fiş
   - Kabul: mevcut 9 fişte (`--receipts` ile sabit, aynı ayarlarla) toplam 6/9 ve kalem 174/202 gerilemez; 20 kopyada ters okunan tutar 0; 180° dönük fişte toplam doğru
 - [ ] OCR süresini ölç: üretim sunucusunda, sayfa başına, model ısındıktan sonra, 9 fişin her biri 5 kez. Hedef: p95 < 3 sn; medyan da raporlanır. Yalnızca süre, motor ve sayfa sayısı loglanır; fiş metni loglanmaz.
-- [ ] OCR servisinin görseli kalıcı saklamadığını ve loglamadığını test et. Test **1 MB'tan büyük** görselle yapılır (küçük görsel zaten bellekte kalır; bkz. Bakım B4).
+- [x] OCR servisinin görseli kalıcı saklamadığını ve loglamadığını test et. Test **1 MB'tan büyük** görselle yapılır (küçük görsel zaten bellekte kalır): `services/ocr/tests/test_upload_privacy.py`
 
 ### Faz 5b: OCR motoru iyileştirme
 Karar (2026-12-31): 9 etiketli fiş değerlendirmeye yeter, model eğitmeye yetmez. Önce Türkçe harfleri (ş, ğ, İ) destekleyen hazır model denenir.
@@ -160,7 +160,7 @@ Karar (2026-12-31): 9 etiketli fiş değerlendirmeye yeter, model eğitmeye yetm
 | Fiş şablonlarının çeşitliliği | Orta | Test seti büyüt, kuralları veri odaklı tut, kullanıcıya özel öğrenilen kurallar |
 | PaddleOCR sunucuda ağır çalışır (CPU süresi, imaj boyutu, bellek) | Orta | Mobile model varyantı, çıkarım kilidi + işçi süreçleri, bellek sınırı, ölçüm ve loglama, gerekirse GPU seçeneği (`OCR_USE_GPU`) |
 | Yeni OCR modeli bugünkü kaliteyi geçemez | Orta | Varsayılan motor PaddleOCR kalır; önce 9 fişlik deneme, geçme ve durma ölçütleri Faz 5b'de |
-| Görselin ağ üzerinden OCR servisine gitmesi (gizlilik) | Orta | Bulut eşitleme kapalıyken cihaz OCR'ı zorunlu (fotoğraf cihazdan çıkmaz), servis içi ağ, OCR servisi görseli saklamaz (geçici dosya: Bakım B4) |
+| Görselin ağ üzerinden OCR servisine gitmesi (gizlilik) | Orta | Bulut eşitleme kapalıyken cihaz OCR'ı zorunlu (fotoğraf cihazdan çıkmaz), servis içi ağ, OCR servisi görseli saklamaz (geçici dosya bellekte, `tmpfs`) |
 | Fiş fotoğraflarının sunucuda saklanması (KVKK/gizlilik) | Orta | Yalnızca sahibinin JWT'siyle erişim (sahiplik JOIN ile doğrulanır), fiş silinince CASCADE ile silinir, hesap silmede tüm veri temizlenir, jpeg/png/webp dışı reddedilir; veri büyürse dosya sistemi/nesne depolamaya taşınır (Bölüm 7) |
 | Kamera/izin farklılıkları (cihaz, işletim sistemi sürümü) | Orta | Donanım `ScanCameraPort` arkasında; açılamazsa yedek ekran (galeri/manuel), her cihazda gerçek kamera elle doğrulanmalı |
 | JWT sırrının kod içinde kalması | Orta | `.env` ve compose değişkenleri; `APP_ENV=production` zayıf sırları reddeder; isteğe bağlı EdDSA anahtar çifti |
@@ -194,7 +194,7 @@ SRS ilk tasarımı anlatır. Ürün aşağıdaki kurallardan bilinçli olarak ay
 ## 6. Kabul Kriterleri
 - [ ] `docker-compose up` ile servisler ek ayar olmadan çalışır; dışarıdan Postgres ve OCR portuna bağlanılamaz. (Yığın doğrulandı; temiz makinede son kontrol açık)
 - [x] Fiş çekimi (uygulama içi kamera) → önizleme → kayıt akışı çalışır.
-- [x] Fiş fotoğrafları yalnızca fişe bağlı ve hesaba özel saklanır: OCR servisi saklamaz (geçici dosya: Bakım B4), fiş silinince fotoğrafları da silinir, başka kullanıcı erişemez, cihazdaki geçici dosya silinmiştir (galeri orijinaline dokunulmaz).
+- [x] Fiş fotoğrafları yalnızca fişe bağlı ve hesaba özel saklanır: OCR servisi saklamaz (geçici dosya bellekte, `tmpfs`), fiş silinince fotoğrafları da silinir, başka kullanıcı erişemez, cihazdaki geçici dosya silinmiştir (galeri orijinaline dokunulmaz).
 - [x] Uzun fişler için birden fazla fotoğraf (uygulama içi kamerada peş peşe çekim veya galeriden çoklu seçim) tek fiş olarak taranır; fotoğraflar fiş detayında görüntülenir.
 - [ ] OCR süresi ölçülür ve hedef değerin altındadır (sunucu tarafı).
 - [x] Tercihler'den OCR modu (Otomatik/Sunucu/Cihaz) ve sunucu motoru (PaddleOCR/Özel OCR) seçilebilir, seçilen motor OCR isteğinde kullanılır. (Özel motor hâlâ stub; tek motor kaldığı için motor seçici gizli, Bakım B3)
@@ -214,7 +214,7 @@ Fırsat oldukça: E2E akışı, kaydırarak silme, temiz makinede kurulum deneme
 - [x] **B1. Bağımlılıklar (PR 12):** Go ≥ 1.26, `golang.org/x/net` ≥ 0.62.0, desteklenen bir Alpine sürümü. Kabul: CI'da `govulncheck` temiz, testler yeşil, `AGENTS.md`'deki eski sürüm sabitleme kuralı güncel
 - [x] **B2. Dağıtım dosyaları:** üretimde kullanılan, sır içermeyen dosyaları `deploy/` altına al. Kabul: tek geçerli dağıtım tarifi kalır (`deploy/`, `docs/deployment.md`; eski `docker-compose.prod.yml` ve kök `Caddyfile` kaldırıldı), imajlar git sürümüyle etiketlenir
 - [x] **B3. Custom OCR seçeneği:** çalışan bir model gelene dek gizle; kayıtlı `custom` tercihi `paddleocr` sayılsın
-- [ ] **B4. OCR geçici dosyası ve loglar:** hem geliştirme hem `deploy/` compose'unda OCR için boyut sınırlı `/tmp` `tmpfs` (1 MB'ı aşan yüklemeler geçici dosyaya taşar) ve tüm servislere log boyutu/dosya sınırı. Kabul: 1 MB üstü görselle test; `app.py`'deki "diske yazılmaz" açıklamaları gerçeğe uygun
+- [x] **B4. OCR geçici dosyası ve loglar:** hem geliştirme hem `deploy/` compose'unda OCR için boyut sınırlı `/tmp` `tmpfs` (1 MB'ı aşan yüklemeler geçici dosyaya taşar) ve tüm servislere log boyutu/dosya sınırı. Kabul: 1 MB üstü görselle test; `app.py`'deki "diske yazılmaz" açıklamaları gerçeğe uygun
 - [ ] **B5. Dış yedek ve gizlilik metni:** haftalık, otomatik, şifreli dış yedek; son 4 kopya tutulur. Kabul: dış kopyadan bir geri yükleme başarılı; gizlilik metni sunucudaki ve dıştaki yedeklerin saklama süresini yazar
 
 ### Yayın kontrol listesi (v1.0.x)
