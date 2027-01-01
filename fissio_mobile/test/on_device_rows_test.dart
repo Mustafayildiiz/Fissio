@@ -42,11 +42,11 @@ void main() {
     expect(reconstructRows(lines), (c['rows'] as List).cast<String>());
   });
 
-  test('eğimli fişte köşe yoksa kalem ile tutar kayar (köşe noktası bu yüzden taşınır)', () {
+  test('eğimli fişte köşe noktası olmasa da kalem ile tutar eşlenir (en az satır veren eğim seçilir)', () {
     final c = cases.firstWhere((c) => c['name'] == 'tilt_0_1_label_and_amount_same_row');
     final lines = [
       for (final b in (c['blocks'] as List)) RecognizedLine(lineOf(b as Map<String, dynamic>).text, lineOf(b).rect),
     ];
-    expect(reconstructRows(lines), isNot((c['rows'] as List).cast<String>()));
+    expect(reconstructRows(lines), (c['rows'] as List).cast<String>());
   });
 }
