@@ -11,9 +11,15 @@ func TestOcrEngineFactoryAcceptsEveryPythonAlias(t *testing.T) {
 	f := NewOcrEngineFactory("", "http://ocr:8080")
 	canonical := map[string][]string{
 		"paddleocr": {"paddleocr", "paddle", "ppocr", "pp-ocrv4", "pp-ocrv4-mobile", " PaddleOCR "},
-		"custom":    {"custom", "custom_ocr", "inhouse", "fissio_custom"},
+		"custom":    {"custom", "custom_ocr", "inhouse", "fissio_custom", " Custom "},
 	}
 	for want, names := range canonical {
+		if _, ok := f.engines[want]; !ok {
+			t.Errorf("%s motoru kayitli kalmali", want)
+		}
+		if to, ok := engineRedirects[want]; ok {
+			want = to
+		}
 		for _, n := range names {
 			eng, err := f.Resolve(n)
 			if err != nil || eng.Name() != want {
@@ -53,9 +59,14 @@ func TestOcrEngineFactoryResolution(t *testing.T) {
 	if err != nil || engAlias.Name() != "paddleocr" {
 		t.Fatalf("alias resolve = %v, %v", engAlias, err)
 	}
+	// Model gelene dek (Faz 5b) custom, paddleocr'a yonlenir; OCR_ENGINE=custom varsayilani da dahil.
 	customEng, err := f.Resolve("custom")
-	if err != nil || customEng.Name() != "custom" {
+	if err != nil || customEng.Name() != "paddleocr" {
 		t.Fatalf("custom resolve = %v, %v", customEng, err)
+	}
+	defEng, err := NewOcrEngineFactory("custom", "http://ocr:8080").Resolve("")
+	if err != nil || defEng.Name() != "paddleocr" {
+		t.Fatalf("custom default resolve = %v, %v", defEng, err)
 	}
 	if _, err := f.Resolve("unknown_engine"); err == nil {
 		t.Fatal("expected error for unknown engine")

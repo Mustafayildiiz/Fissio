@@ -56,6 +56,21 @@ void main() {
     },
   );
 
+  test('gizli motor kayıtlı kalır ama seçilebilir listede yoktur', () {
+    final factory = OcrEngineFactory();
+    expect(factory.availableEngines, ['custom', 'paddleocr']);
+    expect(factory.selectableEngines, ['paddleocr']);
+    factory.register('yeni', (_) => _FakePaddleEngine());
+    expect(factory.selectableEngines, ['paddleocr', 'yeni']);
+  });
+
+  test('kayıtlı tercih: custom ve boş değer paddleocr sayılır, diğerleri korunur', () {
+    for (final v in [null, '', 'custom', ' Custom ', 'paddleocr']) {
+      expect(effectiveOcrEngine(v), 'paddleocr', reason: '$v');
+    }
+    expect(effectiveOcrEngine('yeni'), 'yeni');
+  });
+
   test('Registered OCR strategy returns OCR text and parsed fields', () async {
     final api = ApiClient();
     final factory = OcrEngineFactory();

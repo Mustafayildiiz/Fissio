@@ -1130,7 +1130,8 @@ paths:
       summary: Görsel, OCR ve ayrıştırma
       description: >-
         Görsel yalnızca bellekte işlenir, saklanmaz. Sayfalar en çok 2 paralellikle okunur (sayfa başı 30 sn + 1 yeniden
-        deneme, toplam 90 sn); sayfa sırası korunur.
+        deneme, toplam 90 sn); sayfa sırası korunur. `engine=custom` (ve takma adları) kabul edilir ama arkasında model
+        olmadığından tarama `paddleocr` ile yapılır; yanıttaki `ocr.engine` gerçekte kullanılan motordur.
       security: [{ bearer: [] }]
       parameters:
         - name: engine

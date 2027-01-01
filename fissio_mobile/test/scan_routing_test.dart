@@ -83,6 +83,20 @@ void main() {
     expect(recognizer.calls, 0);
   });
 
+  test('kayıtlı motor tercihi custom: tarama paddleocr ile gider, depodaki değer değişmez', () async {
+    final prefs = MemPrefs();
+    prefs.data[ThemeController.ocrEngineKey] = 'custom';
+    final theme = ThemeController(store: prefs);
+    await theme.load();
+    expect(theme.ocrEngine, 'paddleocr');
+
+    final h = harness();
+    await h.signIn('ali@x.co');
+    await h.app.scanAndParseReceipt(_pages, engine: theme.ocrEngine);
+    expect(backend.scanEngines, ['paddleocr']);
+    expect(prefs.data[ThemeController.ocrEngineKey], 'custom');
+  });
+
   test('auto + bağlantı yok: hata vermeden cihaz içi OCR, sunucuya istek yok', () async {
     final h = harness();
     await h.signIn('ali@x.co');
