@@ -44,6 +44,9 @@ jobs:
           cache-dependency-path: services/${{ matrix.service }}/go.sum
       - run: go vet ./...
       - run: go test -count=1 -p 1 ./...
+      # Sürüm sabit: denetim aracı kendiliğinden değişmesin; açık veritabanı her koşuda güncel çekilir.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   ocr:
     name: OCR (pytest)
