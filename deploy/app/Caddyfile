@@ -1,0 +1,35 @@
+# Sunucu sürümü: TLS Cloudflare'de biter, Caddy tünelin arkasında düz HTTP dinler.
+{
+	auto_https off
+	admin off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:8080 {
+	encode zstd gzip
+	request_body {
+		max_size 40MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	# Hız sınırı ve oturum IP'si gerçek istemciyi görsün: Cloudflare'in verdiği adresi ilet.
+	@auth path /auth/*
+	handle @auth {
+		reverse_proxy auth:8080 {
+			header_up X-Forwarded-For {http.request.header.Cf-Connecting-Ip}
+		}
+	}
+	handle {
+		reverse_proxy expense:8080 {
+			transport http {
+				response_header_timeout 150s
+			}
+		}
+	}
+}

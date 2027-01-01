@@ -38,3 +38,7 @@ services/ocr/eval/blocks_*.json
 key.properties
 *.jks
 *.keystore
+
+# Dagitim: isletmeye ozel ayarlar ve derlenen paket (deploy/derle.sh)
+deploy/env.sabit
+deploy/paket/
