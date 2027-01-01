@@ -37,7 +37,7 @@ flowchart LR
 - Tercihler ekranında "Fiş okuma" modu (Otomatik / Sunucu / Cihaz) seçilir; "Sunucu OCR motoru" seçici yalnızca birden çok kullanılabilir motor varsa görünür. Seçimler cihazda saklanır.
 
 **Mimari kararlar**
-- Monorepo yapısı: `/fissio_mobile` (Flutter), `/services/auth`, `/services/expense`, `/services/ocr`, `docker-compose.yml` (+ `docker-compose.prod.yml`, `Caddyfile`).
+- Monorepo yapısı: `/fissio_mobile` (Flutter), `/services/auth`, `/services/expense`, `/services/ocr`, `docker-compose.yml` (geliştirme), `/deploy` (üretim; bkz. `docs/deployment.md`).
 - DB ve OCR portu dışarı açılmaz, yalnızca Docker iç ağından erişilir (NFR-3). Tek `docker-compose up` ile tüm backend ayağa kalkar (NFR-4).
 - Auth ve Expense servisleri JWT'yi (isteğe bağlı EdDSA) kendi içinde doğrular; oturumun canlılığı auth'un **internal API**'si ile sorgulanır, hesap silme expense'in internal API'sini çağırır. Servisler birbirinin şemasına SQL çalıştırmaz.
 - Veri modeli: `auth.users/sessions/refresh_tokens/email_otps`; `expense.profiles` → `expenses` (`profile_id`, `client_uid`), `categories`, `category_rules`, `budgets`, `receipt_images`. Fiş fotoğrafları fişe bağlı ve hesaba özel saklanır (fiş silinince silinir); OCR servisi görsel saklamaz.
@@ -149,7 +149,7 @@ Karar (2026-12-31): 9 etiketli fiş değerlendirmeye yeter, model eğitmeye yetm
 - [x] OCR/ayrıştırma kalitesi (9 yeni gerçek fiş): satır çiftlerinden eğim kestirimi (kıvrık kağıt), iptal/iade satırları, tutara yapışık TL, tarihe yapışık saat, KDV+toplam yer değişimi, KDV'siz e-fatura mutabakatı, başlığı kırpık fişte işletme uydurmama
 - [x] JSON/CSV içe/dışa aktarım (Veri Yönetimi)
 - [x] Marka paleti, tema ve uygulama ikonu seçimi; ilk kullanım tanıtım rehberi; destek/hakkında/gizlilik sayfaları
-- [x] Üretim sertleştirmesi: DB rolleri, EdDSA JWT, zayıf sır kontrolü, Caddy ile TLS ve tek origin, hız/eşzamanlılık sınırları
+- [x] Üretim sertleştirmesi: DB rolleri, EdDSA JWT, zayıf sır kontrolü, Caddy ile tek origin (TLS Cloudflare'de), hız/eşzamanlılık sınırları
 - [x] Mimari sözleşme testleri: OpenAPI rota testleri, hata kodu sözleşmesi (`contract_test.go`), Go/Dart/Python altın vektörleri
 
 ## 4. Riskler
@@ -211,8 +211,8 @@ SRS ilk tasarımı anlatır. Ürün aşağıdaki kurallardan bilinçli olarak ay
 Fırsat oldukça: E2E akışı, kaydırarak silme, temiz makinede kurulum denemesi, Faz 9'un kalanları. Ertelenen: Faz 11 (somut bir ihtiyaç doğana kadar) ve Faz 12'nin toplu taşıması (Faz 13-14 dokundukça parça parça ayrılır). Kapsam dışı: iOS.
 
 ### Bakım
-- [ ] **B1. Bağımlılıklar:** Go ≥ 1.26, `golang.org/x/net` ≥ 0.62.0, desteklenen bir Alpine sürümü. Kabul: CI'da `govulncheck` temiz, testler yeşil, `CLAUDE.md`'deki eski sürüm sabitleme kuralı güncel
-- [ ] **B2. Dağıtım dosyaları:** üretimde kullanılan, sır içermeyen dosyaları `deploy/` altına al. Kabul: tek geçerli dağıtım tarifi kalır (`docker-compose.prod.yml` ve README "Yayına alma" buna göre güncellenir), imajlar git sürümüyle etiketlenir
+- [x] **B1. Bağımlılıklar (PR 12):** Go ≥ 1.26, `golang.org/x/net` ≥ 0.62.0, desteklenen bir Alpine sürümü. Kabul: CI'da `govulncheck` temiz, testler yeşil, `AGENTS.md`'deki eski sürüm sabitleme kuralı güncel
+- [x] **B2. Dağıtım dosyaları:** üretimde kullanılan, sır içermeyen dosyaları `deploy/` altına al. Kabul: tek geçerli dağıtım tarifi kalır (`deploy/`, `docs/deployment.md`; eski `docker-compose.prod.yml` ve kök `Caddyfile` kaldırıldı), imajlar git sürümüyle etiketlenir
 - [x] **B3. Custom OCR seçeneği:** çalışan bir model gelene dek gizle; kayıtlı `custom` tercihi `paddleocr` sayılsın
 - [ ] **B4. OCR geçici dosyası ve loglar:** hem geliştirme hem `deploy/` compose'unda OCR için boyut sınırlı `/tmp` `tmpfs` (1 MB'ı aşan yüklemeler geçici dosyaya taşar) ve tüm servislere log boyutu/dosya sınırı. Kabul: 1 MB üstü görselle test; `app.py`'deki "diske yazılmaz" açıklamaları gerçeğe uygun
 - [ ] **B5. Dış yedek ve gizlilik metni:** haftalık, otomatik, şifreli dış yedek; son 4 kopya tutulur. Kabul: dış kopyadan bir geri yükleme başarılı; gizlilik metni sunucudaki ve dıştaki yedeklerin saklama süresini yazar

@@ -1,0 +1,125 @@
+# Üretim yığını. Sunucuya deploy/kur.sh kurar; ayrıntı: docs/deployment.md
+# SURUM: imajların git sürümü (deploy/derle.sh etiketler, kur.sh .env dosyasına yazar).
+name: fissio
+
+x-ortak: &ortak
+  restart: unless-stopped
+  labels:
+    serverhelm.enable: "true"
+
+services:
+  app:
+    <<: *ortak
+    image: fissio-app:${SURUM:?}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      auth:
+        condition: service_healthy
+      expense:
+        condition: service_healthy
+
+  auth:
+    <<: *ortak
+    image: fissio-srv-auth:${SURUM:?}
+    environment:
+      APP_ENV: production
+      GIN_MODE: release
+      DATABASE_URL: postgres://fissio_auth:${AUTH_DB_PASSWORD:?}@db:5432/fissio?sslmode=disable
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
+      EXPENSE_INTERNAL_URL: http://expense:9090
+      TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16
+      SMTP_HOST: ${SMTP_HOST-}
+      SMTP_PORT: ${SMTP_PORT-}
+      SMTP_USER: ${SMTP_USER-}
+      SMTP_PASS: ${SMTP_PASS-}
+      SMTP_FROM: ${SMTP_FROM-}
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      db:
+        condition: service_healthy
+
+  expense:
+    <<: *ortak
+    image: fissio-srv-expense:${SURUM:?}
+    environment:
+      APP_ENV: production
+      GIN_MODE: release
+      DATABASE_URL: postgres://fissio_expense:${EXPENSE_DB_PASSWORD:?}@db:5432/fissio?sslmode=disable
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
+      AUTH_INTERNAL_URL: http://auth:9090
+      OCR_SERVICE_URL: http://ocr:8080
+      INBOUND_EMAIL_DOMAIN: ${INBOUND_EMAIL_DOMAIN-}
+      INBOUND_WEBHOOK_SECRET: ${INBOUND_WEBHOOK_SECRET-}
+      INBOUND_MAX_BYTES: 15728640
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      db:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+
+  ocr:
+    <<: *ortak
+    image: fissio-srv-ocr:${SURUM:?}
+    mem_limit: 4g
+    cpus: 3
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  db:
+    <<: *ortak
+    image: fissio-srv-db:${SURUM:?}
+    environment:
+      POSTGRES_USER: fissio
+      POSTGRES_DB: fissio
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?}
+      EXPENSE_DB_PASSWORD: ${EXPENSE_DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fissio -d fissio"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Cloudflare panelinde servis adresi: HTTP app:8080
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?}
+      TUNNEL_TRANSPORT_PROTOCOL: http2
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  pgdata:
