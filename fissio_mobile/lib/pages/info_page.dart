@@ -147,9 +147,12 @@ class InfoTexts {
           'eskileri kendiliğinden silinir. Doğrulama kodları kısa süre (dakikalar) sonra geçersiz olur. Oturum '
           'kayıtları (IP adresi dahil) oturum kapatıldıktan sonra da güvenlik geçmişi olarak hesabın açık kaldığı '
           'sürece tutulur ve hesap silinince silinir; sunucu istek kayıtlarına '
-          'yalnızca hizmet işletmecisi erişir ve bunlar güvenlik amacıyla sınırlı bir süre tutulduktan sonra silinir. Hesabını '
+          'yalnızca hizmet işletmecisi erişir. Bu kayıtlar süreye göre değil boyuta göre sınırlıdır: ayrılan alan dolunca en '
+          'eskileri kendiliğinden silinir. Hesabını '
           'sildiğinde hesabın, profillerin, fişlerin, fotoğrafların, öğrenilen kuralların, bütçelerin, yönlendirme '
-          'adresin ve aktarım geçmişin sunucudan kalıcı olarak silinir ve tüm oturumların kapatılır.',
+          'adresin ve aktarım geçmişin sunucudan kalıcı olarak silinir ve tüm oturumların kapatılır. Veri kaybına karşı '
+          'veritabanının her gün yedeği alınır ve yalnızca son 14 yedek tutulur; sildiğin veriler bu yedeklerden, yeni '
+          'yedekler alındıkça, genellikle 14 gün içinde çıkar.',
     ),
     InfoSection(
       'Haklarınız (KVKK / GDPR)',

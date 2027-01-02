@@ -173,7 +173,7 @@ class SettingsPage extends StatelessWidget {
       context,
       title: 'Hesabını kalıcı olarak sil',
       message: 'Hesabın, tüm profillerin, fişlerin, fiş fotoğrafların ve açık oturumların sunucudan ve bu cihazdan '
-          'kalıcı olarak silinir. Bu işlem geri alınamaz.',
+          'kalıcı olarak silinir. Bu işlem geri alınamaz. Sunucu yedeklerindeki kopyalar genellikle 14 gün içinde silinir.',
       confirmLabel: 'Devam',
       destructive: true,
     );

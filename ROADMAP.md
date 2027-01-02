@@ -215,10 +215,11 @@ Fırsat oldukça: E2E akışı, kaydırarak silme, temiz makinede kurulum deneme
 - [x] **B2. Dağıtım dosyaları:** üretimde kullanılan, sır içermeyen dosyaları `deploy/` altına al. Kabul: tek geçerli dağıtım tarifi kalır (`deploy/`, `docs/deployment.md`; eski `docker-compose.prod.yml` ve kök `Caddyfile` kaldırıldı), imajlar git sürümüyle etiketlenir
 - [x] **B3. Custom OCR seçeneği:** çalışan bir model gelene dek gizle; kayıtlı `custom` tercihi `paddleocr` sayılsın
 - [x] **B4. OCR geçici dosyası ve loglar:** hem geliştirme hem `deploy/` compose'unda OCR için boyut sınırlı `/tmp` `tmpfs` (1 MB'ı aşan yüklemeler geçici dosyaya taşar) ve tüm servislere log boyutu/dosya sınırı. Kabul: 1 MB üstü görselle test; `app.py`'deki "diske yazılmaz" açıklamaları gerçeğe uygun
-- [ ] **B5. Dış yedek ve gizlilik metni:** haftalık, otomatik, şifreli dış yedek; son 4 kopya tutulur. Kabul: dış kopyadan bir geri yükleme başarılı; gizlilik metni sunucudaki ve dıştaki yedeklerin saklama süresini yazar
+- [x] **B5a. Gizlilik metni:** sunucudaki yedeklerin ve istek kayıtlarının saklama sınırı gerçek ayarlarla aynı (`deploy/yedekle.sh`: son 14 yedek; log boyut sınırı)
+- [ ] **B5b. Dış yedek (ertelendi, 2027-01-02):** haftalık, otomatik, şifreli dış yedek; son 4 kopya tutulur. Yapılınca gizlilik metnine dış kopyaların süresi eklenir. Kabul: dış kopyadan bir geri yükleme başarılı
 
 ### Yayın kontrol listesi (v1.0.x)
-Yeni özelliklerden önce, B3 ve B5'i içeren **yeni** bir APK ile gerçek bir Android cihazda tamamlanır; ardından bu sürüm yayımlanır (Custom OCR seçeneği yayındaki v1.0.0'da duruyor).
+Yeni özelliklerden önce, B3 ve B5a'yı içeren **yeni** bir APK ile gerçek bir Android cihazda tamamlanır; ardından bu sürüm yayımlanır (Custom OCR seçeneği yayındaki v1.0.0'da duruyor).
 - [ ] Release APK ile `https://api.fissio.dev` üzerinden kayıt, giriş, tarama ve eşitleme
 - [ ] Uygulama içi kamera: flaş/fener, odak, ön plan-arka plan geçişi
 - [ ] Ana ekran widget'ları ve renk temaları

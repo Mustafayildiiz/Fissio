@@ -168,6 +168,10 @@ void main() {
         'otomatik', 'Hesabımı kalıcı olarak sil', '30 gün', 'Kişisel Verileri Koruma Kurulu']) {
       expect(privacy, contains(s));
     }
+    // Saklama süreleri gerçek ayarlarla aynı olmalı: deploy/yedekle.sh (son 14 yedek), deploy/compose.yml (boyut sınırlı log).
+    expect(privacy, contains('yalnızca son 14 yedek tutulur'));
+    expect(privacy, contains('süreye göre değil boyuta göre'));
+    expect(privacy, isNot(contains('sınırlı bir süre tutulduktan')));
     // Şartlar: yalnız kişisel finans, otomatik sonuçlar bilgi amaçlı, kullanıcının kendi belgeleri.
     for (final s in ['YALNIZCA kişisel finans', 'OCR', 'UBL-TR', 'HTML', 'bilgi amaçlıdır',
         'vergi, muhasebe', 'resmi belge yerine geçmez', 'KENDİNE ait', 'yükümlüsün', 'destek@fissio.dev']) {
