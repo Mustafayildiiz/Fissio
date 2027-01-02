@@ -14,7 +14,6 @@ Kotlin kodu: `fissio_mobile/android/app/src/main/kotlin/com/example/fissio_mobil
 - `MainActivity` kırmızı ikondur; diğer 6 renk kapalı `activity-alias`'lardır, `MainActivity.kt` açıp kapatır.
 - Değişim **yalnızca release/profile** derlemede çalışır: kırmızı dışı ikon `MainActivity`'yi kapatır ve `flutter run`'ı bozar. Gerçek cihazda değişmediği bildirildi (açık sorun).
 - **Bütün intent filtreleri ve meta-data 7 girişte de aynı olmalıdır** (MainActivity + 6 alias); başka ikon seçiliyken yalnızca o alias etkindir. `test/android_manifest_test.dart` doğrular.
-- İkonları yeniden üretme: `flutter test tool/generate_icons_test.dart`.
 
 ## Derin bağlantılar
 

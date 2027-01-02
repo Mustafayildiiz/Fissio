@@ -15,8 +15,8 @@ Kod: [`services/expense/`](../services/expense) (Go, gin, doğrudan `database/sq
 
 ## Veri modeli ve yalıtım
 
-- **Kullanıcı → Profiller → Fişler.** Her sorgu `user_id` ile sınırlanır; başka hesabın ya da profilin kaydı 404 döner.
-- `user_id` taşıyan her yeni `expense.*` tablosu `internal.go` içindeki `userOwnedTables` listesine eklenir; unutulursa `TestPGUserOwnedTablesAreAllPurged` kırılır. Sıra önemlidir: `inbound_history`, `expenses`'tan önce gelir.
+- Kullanıcı → Profiller → Fişler. Yalıtım testleri: `isolation_pg_test.go`.
+- `userOwnedTables` listesinde eksik tabloyu `TestPGUserOwnedTablesAreAllPurged` yakalar (PostgreSQL ister). Listede sıra önemlidir: `inbound_history`, `expenses`'tan önce gelir.
 - `GET /profiles`, hesabın hiç profili yoksa danışma kilidi altında "Kişisel" profilini açar. Fişte `profile_id` verilmezse varsayılan (en eski) profil kullanılır.
 - Kullanılmayan eski metin kolonu `profile_id_legacy` adıyla durur; eski satırların `client_uid` değeri `srv-<id>` biçimindedir.
 - Kalemler JSONB içinde yalnızca `{name, amount, category_id}` olarak saklanır (`itemsForStorage`). `raw_text` saklanmaz.
@@ -33,7 +33,7 @@ Kod: [`services/expense/`](../services/expense) (Go, gin, doğrudan `database/sq
 - `POST /expenses`, `client_uid` üzerinden idempotenttir: kayıt varsa 200 ile onu döner.
 - `POST /expenses/bulk` (en çok 500 fiş, 10 MB) çevrimdışı kuyruk ve yedekten içe aktarma içindir. Her fiş kendi `SAVEPOINT`'inde yazılır: veritabanının reddettiği tek satır o kalemi `error` yapar, toplu isteği 500'e düşürmez. Kalem sonuçları: `created|skipped|merged|error`.
 - `validate()` NUL ve denetim karakterlerini temizler.
-- **PUT kısmi alanları korur:** `ocr_engine`, `document_no` ve `order_id` `COALESCE` ile yazılır; göndermeyen istemci değeri silmez.
+- PUT'un atlanan alanları koruması `COALESCE` iledir; yeni bir alan eklerken aynı davranış bilinçli seçilmelidir.
 - `ocr_engine` boş olabilir; biçimi `^[a-z0-9_-]{1,32}$`, küçük harfe çevrilir.
 - Çakışma: `PUT` içindeki `base_updated_at` güncel değilse 409 `conflict`. Artımlı yenileme: `GET /expenses?since=` ve silinenler için `GET /expenses/ids`.
 - Fiş fotoğrafları `expense.receipt_images` içinde `bytea` olarak durur; sahiplik fişin `user_id`'si ile JOIN yapılarak denetlenir.

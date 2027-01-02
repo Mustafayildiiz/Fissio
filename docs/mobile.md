@@ -44,7 +44,7 @@ Anahtar `sync_enabled:<userId>`, varsayılan açık.
 - `OcrMode` auto: çevrimiçiyse sunucu, değilse cihaz; sunucu çağrısı ağ hatası verirse cihaza düşer. Cihaz OCR'ında eşitleme açık ve çevrimiçiyse yalnızca metin `/receipts/parse`'a gider.
 - Fişe yazılan motor **dönen** sonuçtan gelir (`storedOcrEngineId`, `ondevice` → `mlkit`), istenenden değil.
 - Kamera `ScanCameraPort` arkasındadır; `MissingPluginException` dahil her eklenti hatası yedek ekrana düşer (ayarlar, galeri, manuel).
-- **Yaşam döngüsü:** izin penceresi de `inactive` üretir; bu yüzden `inactive` yalnızca hazır kamerayı bırakır. `_openSeq` geç gelen `open()` sonucunu atar.
+- **Yaşam döngüsü:** izin penceresi de `inactive` üretir; bu yüzden `inactive` yalnızca hazır kamerayı bırakır; `paused/hidden/detached` açılırken de bırakır. `resumed`, izin reddinden sonra yalnızca kullanıcı "Ayarlardan izin ver"e dokunduysa yeniden açar. `_openSeq` geç gelen `open()` sonucunu atar.
 - Kamera üst katmanları, odak katmanının **kardeşi** olmalıdır; üstteki `GestureDetector` erişilebilirlik düğümlerini tek düğümde birleştirir.
 - Fotoğraflar kaydedilene kadar bellektedir (`ReceiptDraft.pendingImages`).
 
@@ -65,13 +65,13 @@ Anahtar `sync_enabled:<userId>`, varsayılan açık.
 
 ## Yasal metinler
 
-- `InfoTexts.privacy` ve `InfoTexts.terms` (`pages/info_page.dart`) koddaki davranışı anlatır: saklanan alanlar, geçmiş ve yedek sınırları, IP kaydı, üçüncü taraflar. **Veri toplama ya da saklama değişirse metni de güncelle**; testleri `support_page_test.dart`.
+- `InfoTexts.privacy` ve `InfoTexts.terms` (`pages/info_page.dart`) koddaki davranışı anlatır: saklanan alanlar, geçmiş ve yedek sınırları, IP kaydı, üçüncü taraflar. Testleri `support_page_test.dart`.
 - Veri sorumlusu yalnızca "Fissio" ve `supportEmail` olarak yazılır, unvan ve adres yoktur (kullanıcı kararı). Destek adresinin tek kaynağı `app_info.dart`'tır.
 - Kayıtta iki ayrı onay vardır; metin sona kaydırılmadan kabul edilemez. Gizlilik kutusu bilinçli olarak "okudum" der: KVKK aydınlatması rıza değildir.
 
 ## Veri aktarımı
 
-`data/data_transfer.dart`: JSON (`fissio-backup` v1) ve CSV (`;` + BOM). İçe aktarma ayırıcıyı kendisi bulur, `client_uid` **ya da** içerik parmak iziyle tekilleştirir. Yeni fiş alanı eklerken JSON yedeğini ve `bulkBody`'yi de güncelle.
+`data/data_transfer.dart`: JSON (`fissio-backup` v1) ve CSV (`;` + BOM). İçe aktarma ayırıcıyı kendisi bulur, `client_uid` **ya da** içerik parmak iziyle tekilleştirir. Toplu yükleme gövdesi `bulkBody` içindedir.
 
 ## Test tuzakları
 

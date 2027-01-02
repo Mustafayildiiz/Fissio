@@ -78,6 +78,7 @@ FISSIO_TEST_DATABASE_URL="postgres://postgres:t@localhost:55432/fissio_test?sslm
 **OCR** (repo root, in the built image; without the two extra mounts some tests are silently skipped). In Git Bash prefix `MSYS_NO_PATHCONV=1` and use `$(pwd -W)`.
 
 ```bash
+docker build -t fissio-ocr services/ocr
 docker run --rm -v "$(pwd)/services/ocr:/app" -v "$(pwd)/testdata:/testdata" -v "$(pwd)/docs:/docs" \
   -w /app fissio-ocr:latest python -m pytest tests/ -q -p no:cacheprovider
 ```

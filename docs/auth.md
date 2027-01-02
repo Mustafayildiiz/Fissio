@@ -7,7 +7,7 @@ Kod: [`services/auth/`](../services/auth) (Go, gin). Uç noktaların sözleşmes
 - Kayıt → 6 haneli e-posta kodu → `verify-email` ilk oturumu açar. Kod `auth.email_otps` içinde HMAC'li durur: 10 dk geçerli (`OTP_TTL_MINUTES`), en çok 5 deneme, 60 sn yeniden gönderme beklemesi, saatte en çok 5 kod.
 - Doğrulanmamış hesap giriş yapamaz: `403 email_not_verified`; yeni kod yalnızca parola doğruysa gönderilir.
 - `forgot-password` her zaman 202 döner (hesabın varlığını sızdırmaz); `reset-password` bütün oturumları iptal eder.
-- `SMTP_HOST` boşsa kod günlüğe yazılır: `docker compose logs auth | grep DEV-OTP`. API kodu asla döndürmez.
+- `SMTP_HOST` boşsa kod yalnızca günlüğe yazılır; API kodu asla döndürmez.
 - `migrate()` eski kullanıcıları doğrulanmış sayar; bu doldurma yalnızca `email_verified_at` kolonu ilk eklendiğinde çalışır.
 - IP başına hız sınırı bellektedir; testler `handler.rateMax` ile yükseltir.
 
@@ -28,8 +28,8 @@ Kod: [`services/auth/`](../services/auth) (Go, gin). Uç noktaların sözleşmes
 | auth | `POST /internal/users/:id/inbound-failure` | e-posta aktarım hatası bildirimi, bkz. [digital-receipts.md](digital-receipts.md#hata-bildirimi) |
 | expense | `DELETE /internal/users/:id` | hesap silmede verinin temizlenmesi |
 
-- **Hiçbir servis diğerinin şemasına SQL çalıştırmaz.** Testler de uyar: auth testleri `fakePurger`, expense testleri bellek içi `fakeAuth` sunucusu kullanır.
-- expense oturum sonucunu 10 sn önbelleğe alır; çıkış, uzaktan çıkış ve hesap silme en geç bu sürede etkili olur. auth'a ulaşılamazsa 503 `auth_unavailable` döner ve bu sonuç önbelleğe alınmaz.
+- Şema sınırı testlerde de geçerlidir: auth testleri `fakePurger`, expense testleri bellek içi `fakeAuth` sunucusu kullanır.
+- expense, `sid`'in canlı **ve** token'daki `sub`'a ait olduğunu denetler. Sonucu 10 sn önbelleğe alır; çıkış, uzaktan çıkış ve hesap silme en geç bu sürede etkili olur. auth'a ulaşılamazsa 503 `auth_unavailable` döner ve bu sonuç önbelleğe alınmaz.
 
 ## Hesap silme
 
