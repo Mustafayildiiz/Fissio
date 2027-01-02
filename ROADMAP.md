@@ -1,6 +1,6 @@
 # Akıllı Fiş İşleme ve Mikro Harcama Yönetimi: Yol Haritası
 
-> Son güncelleme: 2026-12-31 (plan denetimi kararları; iş sırası Bölüm 7'de). Faz 0-9 çekirdek ürün, Faz 10 sonradan eklenen hesap/senkron/kişisel finans katmanı, Faz 15 çok kanallı dijital fiş ve e-posta aktarımı, Bölüm 7 ise gelecek fazlardır. Ayrıntılı uygulama notları için `CLAUDE.md`, API sözleşmesi için `docs/openapi.yaml`.
+> Son güncelleme: 2026-12-31 (plan denetimi kararları; iş sırası Bölüm 7'de). Faz 0-9 çekirdek ürün, Faz 10 sonradan eklenen hesap/senkron/kişisel finans katmanı, Faz 15 çok kanallı dijital fiş ve e-posta aktarımı, Bölüm 7 ise gelecek fazlardır. Geliştirme kuralları ve modül belgeleri için `AGENTS.md`, API sözleşmesi için `docs/openapi.yaml`.
 
 ## 1. Proje Özeti
 Kullanıcı fişi **uygulama içi kamerayla** (canlı önizleme, hizalama kılavuzu, flaş ve dokunarak odak) veya galeriden çeker; uzun fişler için 6 sayfaya kadar çekim yapılır. Görsel, cihazdaki ML Kit ile (**cihaz içi OCR**) ya da ayrı bir **OCR servisine** (Python/FastAPI, PaddleOCR) işlenir. Sunucu servisi görseli saklamaz; 1 MB'ı aşan yüklemeler okunurken bellekteki geçici alana (`tmpfs`) taşar. Hibrit yönlendirme: bulut eşitleme kapalıysa fotoğraf hiç cihazdan çıkmaz; açıkken çevrimiçiyse sunucu OCR'ı, çevrimdışıyken cihaz OCR'ı kullanılır. Çıkan ham metin **Go** backend'inde ayrıştırılır (tutar, tarih, işletme, kalemler, kategori), kullanıcı sonucu onaylar veya düzenler, kayıt **PostgreSQL**'e (çevrimdışıysa önce cihazdaki kuyruğa) yazılır. Ana ekranda haftalık/aylık özet, kategori dağılımı, aylık bütçeler ve tekrarlayan giderler gösterilir.
@@ -164,14 +164,14 @@ Karar (2026-12-31): 9 etiketli fiş değerlendirmeye yeter, model eğitmeye yetm
 | Fiş fotoğraflarının sunucuda saklanması (KVKK/gizlilik) | Orta | Yalnızca sahibinin JWT'siyle erişim (sahiplik JOIN ile doğrulanır), fiş silinince CASCADE ile silinir, hesap silmede tüm veri temizlenir, jpeg/png/webp dışı reddedilir; veri büyürse dosya sistemi/nesne depolamaya taşınır (Bölüm 7) |
 | Kamera/izin farklılıkları (cihaz, işletim sistemi sürümü) | Orta | Donanım `ScanCameraPort` arkasında; açılamazsa yedek ekran (galeri/manuel), her cihazda gerçek kamera elle doğrulanmalı |
 | JWT sırrının kod içinde kalması | Orta | `.env` ve compose değişkenleri; `APP_ENV=production` zayıf sırları reddeder; isteğe bağlı EdDSA anahtar çifti |
-| Mantığın Go/Dart/Python'da çoğaltılması (sapma riski) | Orta | `testdata/` altın vektörleri, kaynak-gerçek tablosu (`CLAUDE.md`), sözleşme testleri |
+| Mantığın Go/Dart/Python'da çoğaltılması (sapma riski) | Orta | `testdata/` altın vektörleri, kaynak-gerçek tablosu (`AGENTS.md`), sözleşme testleri |
 | Worker değişkenleri deploy'da silinebilir, sır uyuşmayabilir ya da sunucu kapalıyken mail işlenmez | Orta | Worker mail reddetmez, mail kullanıcının kutusunda kalır; her Worker deploy'unda Variables kontrolü (`docs/cloudflare-email-worker.md`) |
 | Kapsam büyümesi | Orta | Çoklu para birimi gibi özellikler bu sürümün dışında; yeni fikirler Bölüm 7'de sıralı |
 
 ## 5. SRS'te Netleştirilmesi Gereken Noktalar
 1. **Servis ayrımı**: Tek Postgres, ayrı şemalar (`auth`, `expense`); servisler birbirinin şemasına dokunmaz, internal API ile konuşur. (Karar verildi)
 2. **API gateway**: Üretimde Caddy ile tek origin (`/auth/*` → auth, diğerleri → expense). Geliştirmede istemci iki porta bağlanır. (Karar verildi)
-3. **Refresh token**: uygulandı (15 dk access + 30 gün tek kullanımlık refresh, DB'de hash'li; bkz. CLAUDE.md).
+3. **Refresh token**: uygulandı (15 dk access + 30 gün tek kullanımlık refresh, DB'de hash'li; bkz. `docs/auth.md`).
 4. **Ham metin saklama**: `raw_text` veritabanında saklanmaz, yalnızca yanıtta döner. (Karar verildi)
 5. **Kategori listesi**: 11 sabit kategori ile başlandı; kullanıcıya özel kurallar ve anahtar kelimeler öğrenilir. Kullanıcı kategori ekleyemez. (Karar verildi)
 6. **Platform**: Android. iOS kapsam dışı (2026-12-31): derleme ve doğrulama Mac gerektirir; mevcut iOS kaynakları depoda kalır. (Karar verildi)
