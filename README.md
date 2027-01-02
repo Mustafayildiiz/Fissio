@@ -158,7 +158,7 @@ Aynı testler her push ve PR'da [GitHub Actions](.github/workflows/ci.yml) üzer
 | [docs/deployment.md](docs/deployment.md) | Yayına alma, geri alma ve yedek |
 | [docs/cloudflare-email-worker.md](docs/cloudflare-email-worker.md) | E-posta aktarımının kurulumu ve teşhisi |
 | [testdata/README.md](testdata/README.md) | Ortak test örnekleri |
-| [CLAUDE.md](CLAUDE.md) | Ayrıntılı geliştirici notları |
+| [AGENTS.md](AGENTS.md) | Geliştirme kuralları, komutlar ve modül belgelerinin dizini |
 
 ## Durum
 

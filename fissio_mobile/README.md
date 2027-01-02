@@ -2,7 +2,7 @@
 
 # fissio_mobile
 
-Fissio'nun Flutter mobil uygulaması (Android/iOS). Proje özeti, backend kurulumu ve mimari için kök dizindeki [README.md](../README.md) ve [CLAUDE.md](../CLAUDE.md) dosyalarına bakın.
+Fissio'nun Flutter mobil uygulaması (Android/iOS). Proje özeti, backend kurulumu ve mimari için kök dizindeki [README.md](../README.md), mobil uygulamanın kuralları için [docs/mobile.md](../docs/mobile.md) dosyasına bakın.
 
 ```bash
 flutter pub get
