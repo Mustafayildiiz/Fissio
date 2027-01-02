@@ -1,3 +1,10 @@
+# Günlük sınırı süre değil BOYUT sınırıdır: servis başına en çok 3 x 10 MB, dolunca en eskisi silinir.
+x-log: &log
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -18,6 +25,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    logging: *log
     networks: [internal]
 
   auth:
@@ -59,6 +67,7 @@ services:
       timeout: 3s
       retries: 5
       start_period: 10s
+    logging: *log
     networks: [internal]
 
   ocr:
@@ -76,6 +85,10 @@ services:
     # Model agirliklari her yeniden olusturmada tekrar inmesin
     volumes:
       - ocr_models:/home/app/.paddleocr
+    # 1 MB'ı aşan yüklemelerin geçici dosyası diske değil belleğe yazılır. 256 MB, mem_limit'in içindedir: aynı anda
+    # alınan 17 adet 15 MB'lık (OCR sınırı) ya da 51 adet 5 MB'lık (expense sınırı) görsel. Dolarsa servis 503 döner.
+    tmpfs:
+      - /tmp:size=256m,mode=1777
     # OCR servisi kimlik dogrulamasi icermez: host'a/LAN'a PORT ACILMAZ, yalnizca ic agdan
     # (expense -> http://ocr:8080) erisilir. Yerel hata ayiklama icin gecici olarak
     # docker-compose.override.yml ile `ports: ["127.0.0.1:8083:8080"]` eklenebilir.
@@ -91,6 +104,7 @@ services:
       retries: 5
       # Model agirliklari ilk acilista iner/yuklenir
       start_period: 120s
+    logging: *log
     networks: [internal]
 
   expense:
@@ -131,6 +145,7 @@ services:
       timeout: 3s
       retries: 5
       start_period: 10s
+    logging: *log
     networks: [internal]
 
 volumes:

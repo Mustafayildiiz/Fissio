@@ -2,8 +2,16 @@
 # SURUM: imajların git sürümü (deploy/derle.sh etiketler, kur.sh .env dosyasına yazar).
 name: fissio
 
+# Günlük sınırı süre değil BOYUT sınırıdır: servis başına en çok 3 x 10 MB, dolunca en eskisi silinir.
+x-log: &log
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 x-ortak: &ortak
   restart: unless-stopped
+  logging: *log
   labels:
     serverhelm.enable: "true"
 
@@ -82,6 +90,10 @@ services:
   ocr:
     <<: *ortak
     image: fissio-srv-ocr:${SURUM:?}
+    # 1 MB'ı aşan yüklemelerin geçici dosyası diske değil belleğe yazılır. 256 MB, mem_limit'in içindedir: aynı anda
+    # alınan 17 adet 15 MB'lık (OCR sınırı) ya da 51 adet 5 MB'lık (expense sınırı) görsel. Dolarsa servis 503 döner.
+    tmpfs:
+      - /tmp:size=256m,mode=1777
     mem_limit: 4g
     cpus: 3
     pids_limit: 256
@@ -113,6 +125,7 @@ services:
   tunnel:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
+    logging: *log
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?}

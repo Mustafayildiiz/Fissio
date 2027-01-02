@@ -63,6 +63,11 @@ sudo docker compose -p fissio --env-file /opt/fissio/.env -f /opt/fissio/compose
 
 **`docker compose down -v` kullanma: veritabanını siler.**
 
+## Günlükler ve geçici dosyalar
+
+- Her servis en çok 3 × 10 MB günlük tutar (`compose.yml`, `x-log`); altı servis toplamı 180 MB. Dolunca en eski dosya silinir. Bu bir **boyut** sınırıdır, süre değil: az yazan bir serviste kayıtlar aylarca kalabilir. Konteyner yeniden oluşturulunca (güncelleme) eski günlüğü silinir.
+- OCR'ın `/tmp` klasörü bellektedir (`tmpfs`, 256 MB, 4 GB'lık `mem_limit` içinde). Dolarsa OCR 503 döner ve günlüğe "Geçici yükleme alanı dolu" yazar; servis çalışmaya devam eder. Sunucuda takas alanı (swap) açıksa bellek sayfaları oraya yazılabilir.
+
 ## Yedek
 
 `yedekle.sh` her gün 04:30'da çalışır ve `/opt/yedekler/fissio` altında son 14 yedeği tutar. Yedekler aynı disktedir. Yedeğin geri yüklenebildiğini denemek için (geçici bir veritabanına yükler, sayar, siler):

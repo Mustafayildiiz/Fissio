@@ -1,23 +1,31 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import logging
 import os
+import tempfile
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ocr.base import InvalidImageInputError, OcrEngine, OcrEngineError, OcrResult
 from ocr.config import OcrConfig
 from ocr.factory import UnknownOcrEngineError, default_registry, get_ocr_engine
 
 logger = logging.getLogger("fissio.ocr")
+
+# 1 MB'ı aşan multipart dosyayı Starlette geçici dosyaya taşırır; compose'da /tmp bellekteki tmpfs'tir. Dizin burada,
+# /tmp boşken sabitlenir: ilk çağrı /tmp doluyken yapılırsa Python kalıcı diskteki /var/tmp'yi seçer ve orada kalır.
+tempfile.gettempdir()
 
 # Tek görüntü için üst sınır (bayt). Base64 gövdesi ~4/3 büyüktür; multipart zarf payı küçük.
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
@@ -34,7 +42,7 @@ async def _run_inference(fn, *args):
 
 
 def limit_request_size(content_length: int | None = Header(default=None)) -> None:
-    """Gövde okunmadan önce Content-Length ile reddet (başlık yoksa alan düzeyi sınırlar geçerli)."""
+    """Content-Length ile reddet. FastAPI gövdeyi bağımlılıklardan ÖNCE okur: sınır çıkarımı engeller, okumayı değil."""
     if content_length is not None and content_length > MAX_REQUEST_BYTES:
         raise HTTPException(status_code=413, detail="Request body too large")
 
@@ -71,6 +79,16 @@ if _cors_origins:
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-OCR-Engine"],
     )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(request: Request, exc: StarletteHTTPException):
+    """FastAPI gövde okuma hatasını 400'e çevirir; /tmp dolduysa görsel değil servis sorunludur: 503 (expense yeniden dener)."""
+    cause = exc.__cause__
+    if isinstance(cause, OSError) and cause.errno == errno.ENOSPC:
+        logger.error("Geçici yükleme alanı dolu (%s)", tempfile.gettempdir())
+        exc = HTTPException(status_code=503, detail="Temporary upload storage is full, retry shortly")
+    return await http_exception_handler(request, exc)
 
 
 class Base64OcrRequest(BaseModel):
@@ -177,8 +195,8 @@ async def extract_from_upload(
     engine: OcrEngine = Depends(resolve_ocr_engine),
 ) -> dict[str, Any]:
     """
-    Extract receipt text from a multipart file upload in memory.
-    The uploaded image buffer is never persisted to disk and is released immediately.
+    Extract receipt text from a multipart file upload. Uploads over 1 MB are spooled to a temporary file
+    (memory-backed tmpfs in both compose files), which is released as soon as the bytes are read.
     """
     active_engine = engine
     if engine_form:
@@ -189,6 +207,7 @@ async def extract_from_upload(
 
     # Sınırın bir baytı fazlasını oku: gerçek boyutu bilmeden tüm dosyayı belleğe almayız.
     raw_bytes = await file.read(MAX_IMAGE_BYTES + 1)
+    await file.close()  # geçici dosya çıkarım sırasını beklemesin
     try:
         if not raw_bytes:
             raise HTTPException(status_code=400, detail="Uploaded file is empty")
@@ -203,7 +222,6 @@ async def extract_from_upload(
     except OcrEngineError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     finally:
-        await file.close()
         del raw_bytes
 
 
@@ -229,9 +247,10 @@ async def parse_upload(
 ) -> dict[str, Any]:
     """
     multipart/form-data image -> `{engine, processing_time_ms, lines[{text, confidence, bbox}]}`.
-    The image is read into RAM only (never written to disk) and inference runs in a threadpool.
+    Temporary file handling is the same as in `/ocr/extract/upload`; inference runs in a threadpool.
     """
     raw_bytes = await file.read(MAX_IMAGE_BYTES + 1)
+    await file.close()  # geçici dosya çıkarım sırasını beklemesin
     try:
         if not raw_bytes:
             raise HTTPException(status_code=400, detail="Uploaded file is empty")
@@ -247,7 +266,6 @@ async def parse_upload(
     except OcrEngineError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     finally:
-        await file.close()
         del raw_bytes
 
 
